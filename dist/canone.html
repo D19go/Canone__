@@ -1,0 +1,197 @@
+<title>Cânone Vivo</title>
+<style>
+/* layout: coluna única, abas fixas, texto marcável, folha de marcação embaixo */
+:root{--bg:#eef2f1;--card:#fff;--fg:#17262a;--mut:#556a6e;--line:#cbd8d6;--ac:#0f6b6e;--onac:#fff;--spend:#ffd27a;--attack:#ffc09a;--damage:#e8c9a8;--gain:#a8e0ff;--add:#b4e6a8;--remove:#ffb3ad;--use:#dccbff;--hurt:#ffbfe0;--heal:#a6ead6;--ink:#17262a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a1c;--card:#182528;--fg:#e4eeec;--mut:#9db1b3;--line:#2e4246;--ac:#63c7c4;--onac:#082022;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a1c;--card:#182528;--fg:#e4eeec;--mut:#9db1b3;--line:#2e4246;--ac:#63c7c4;--onac:#082022;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding-block:16px 300px;padding-left:16px;padding-right:16px}
+h1{font:700 1.5rem Georgia,serif;margin:0}h2{font-size:1rem;margin:20px 0 8px}p{margin:6px 0}small,.mut{color:var(--mut)}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:6px}
+button.on{background:var(--ac);color:var(--onac);border-color:var(--ac)}
+input,textarea,select{font:inherit;width:100%;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+#read{font:1.1rem/2 Georgia,serif;white-space:pre-wrap;cursor:pointer}
+.m{color:var(--ink)}.sel{outline:2px solid var(--ac)}.name{border-bottom:2px dotted var(--ac)}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));max-height:55%;overflow:auto}
+.sw{color:var(--ink);border:0;padding:8px 10px}.sw.on{outline:3px solid var(--fg);color:var(--ink);font-weight:700}
+.chk{display:flex;gap:8px;align-items:center;color:var(--fg);font-size:1rem}.chk input{width:20px;height:20px}
+.atk{text-decoration:underline wavy var(--ac);text-underline-offset:4px}.itm{border-bottom:2px solid var(--ac)}.bad{outline:2px solid #d6453d}
+.erro{border-color:#d6453d;border-width:2px}
+</style>
+<main>
+<h1>Cânone Vivo</h1><small>Protótipo com história de exemplo. Os dados ficam só neste navegador.</small>
+<nav id="nav"></nav><div id="view"></div>
+</main><div id="sheet" hidden></div>
+<script>
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function findAll(text,term){const out=[],t=term.trim();if(!t)return out;
+ const re=new RegExp('(?<![\\p{L}\\p{N}])'+norm(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu');
+ const n=norm(text.normalize('NFC'));let m;while((m=re.exec(n)))out.push([m.index,m.index+m[0].length]);return out}
+const list=s=>(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+function remap(oldT,newT,marks){let p=0;while(p<oldT.length&&p<newT.length&&oldT[p]===newT[p])p++;
+ let s=0;while(s<oldT.length-p&&s<newT.length-p&&oldT[oldT.length-1-s]===newT[newT.length-1-s])s++;
+ const end=oldT.length-s,d=newT.length-oldT.length,kept=[];
+ for(const m of marks){if(m.e<=p)kept.push(m);else if(m.s>=end)kept.push({...m,s:m.s+d,e:m.e+d})}
+ return{kept,lost:marks.length-kept.length}}
+const FN={cura:['hp','vida'],energia:['en','energia'],atk:['atk','ataque'],def:['def','defesa'],spd:['spd','velocidade']};
+const qtyOf=v=>Math.min(999,Math.max(1,Math.floor(+v||1)));
+const count=(a,v)=>a.filter(x=>norm(x)===norm(v)).length;
+function take(a,v,n){for(let i=a.length-1;i>=0&&n>0;i--)if(norm(a[i])===norm(v)){a.splice(i,1);n--}}
+const bagText=a=>[...new Set(a)].map(x=>count(a,x)>1?`${x} x${count(a,x)}`:x).join(', ');
+function analyze(text,chars,rules,marks,bans=[],catalog=[]){
+ const st={},log=[],alerts=[];
+ for(const c of chars)st[c.id]={c,en:+c.energy||0,max:+c.max||0,hp:+c.hp||0,hpmax:+c.hpmax||0,atk:+c.atk||0,def:+c.def||0,spd:+c.spd||0,boosted:[],items:list(c.items),inj:c.injury?[{name:c.injury,block:list(c.block),at:0}]:[],hist:[]};
+ const ev=marks.map(m=>({pos:m.s,m}));
+ for(const c of chars){const s=st[c.id];
+  // eventos em ordem de leitura
+  s.hist=[]}
+ ev.sort((a,b)=>a.pos-b.pos);
+ const windows={};for(const c of chars)windows[c.id]=st[c.id].inj.map(i=>({...i,end:Infinity}));
+ for(const {m} of ev){const s=st[m.char];if(!s)continue;const nm=s.c.name,q=text.slice(m.s,m.e),v=(m.value||'').trim(),amt=Math.abs(+v||0);
+  const warn=msg=>alerts.push({level:'erro',pos:m.s,quote:q,msg,mark:m});
+  let d='';
+  if(['attack','use'].includes(m.type)&&String(s.c.hp??'').trim()&&s.hp<=0)warn(`${nm} está com vida 0 e não deveria agir.`);
+  if(m.type==='damage'){const n=Math.max(0,s.hp-amt);if(!String(s.c.hp??'').trim())alerts.push({level:'verificar',pos:m.s,quote:q,msg:`${nm} está sem vida na ficha.`,mark:m});d=`vida ${s.hp} → ${n}`;s.hp=n}
+  else if(m.type==='attack'){const r=rules.find(x=>norm(x.term.trim())===norm(v)),tg=st[m.target]?.c;
+   const check=(level,msg)=>alerts.push({level,pos:m.s,quote:q,msg,mark:m});d=`atacou${tg?' '+tg.name:''} com ${v}`;
+   const own=list(s.c.attacks);
+   if(!own.length)check('verificar',`${nm} está sem lista de ataques na ficha.`);
+   else if(!own.some(x=>norm(x)===norm(v)))warn(`"${v}" não está na lista de ataques de ${nm}.`);
+   if(!r)check('verificar',`O ataque "${v}" não está na lista de regras.`);
+   else{const min=+r.level||0,cost=+r.cost||0;
+    if(min){if(!String(s.c.level??'').trim())check('verificar',`"${v}" exige nível ${min}, mas ${nm} está sem nível na ficha.`);else if(+s.c.level<min)warn(`${nm} é nível ${s.c.level} e "${v}" exige nível ${min}.`)}
+    if(cost){if(cost>s.en)warn(`${nm} não tem energia suficiente: precisa de ${cost} e tem ${s.en}.`);d+=`, energia ${s.en} → ${Math.max(0,s.en-cost)}`;s.en=Math.max(0,s.en-cost)}}
+   if(tg){const g=norm((s.c.group||'').trim()),h=norm((tg.group||'').trim());
+    if(bans.some(b=>g&&h&&norm(b.from.trim())===g&&norm(b.to.trim())===h))warn(`${nm} (${s.c.group}) não pode atacar ${tg.name} (${tg.group}).`)}}
+  else if(m.type==='spend'){if(amt>s.en)warn(`${nm} não tem energia suficiente: precisa de ${amt} e tem ${s.en}.`);d=`energia ${s.en} → ${Math.max(0,s.en-amt)}`;s.en=Math.max(0,s.en-amt)}
+  else if(m.type==='gain'){const n=s.max?Math.min(s.max,s.en+amt):s.en+amt;d=`energia ${s.en} → ${n}`;s.en=n}
+  else if(m.type==='add'){const n=qtyOf(m.qty);for(let i=0;i<n;i++)s.items.push(v);d=`ganhou ${v}${n>1?' x'+n:''}`}
+  else if(m.type==='remove'){const n=qtyOf(m.qty),have=count(s.items,v);if(!have)warn(`${nm} perdeu "${v}", mas não tinha esse item.`);else if(have<n)warn(`${nm} perdeu ${n} de "${v}", mas tinha ${have}.`);take(s.items,v,n);d=`perdeu ${v}${n>1?' x'+n:''}`;
+   const it=catalog.find(x=>norm((x.name||'').trim())===norm(v)),fx=FN[it?.func];if(it&&it.consume!=='sim'&&fx&&!['hp','en'].includes(fx[0])&&!count(s.items,v)&&s.boosted.includes(norm(v))){s[fx[0]]-=+it.points||0;s.boosted=s.boosted.filter(x=>x!==norm(v));d+=`, perdeu o bônus de ${fx[1]}`}}
+  else if(m.type==='use'){const n=qtyOf(m.qty),have=count(s.items,v),it=catalog.find(x=>norm((x.name||'').trim())===norm(v)),min=+it?.level||0;let ok=have>=n;
+   if(!have)warn(`${nm} usou "${v}", que não está no inventário.`);else if(!ok)warn(`${nm} usou ${n} de "${v}", mas tinha ${have}.`);d=`usou ${v}${n>1?' x'+n:''}`;
+   if(min){if(!String(s.c.level??'').trim()){alerts.push({level:'verificar',pos:m.s,quote:q,msg:`"${v}" exige nível ${min}, mas ${nm} está sem nível na ficha.`,mark:m})}else if(+s.c.level<min){warn(`${nm} é nível ${s.c.level} e o item "${v}" exige nível ${min}.`);ok=false}}
+   if(ok&&it){const eat=it.consume==='sim';if(eat)take(s.items,v,n);const fx=FN[it.func],pts=(+it.points||0)*(eat?n:1);
+    if(fx&&pts){const [k,label]=fx;
+     if(k==='hp'||k==='en'){const top=k==='hp'?s.hpmax:s.max,after=top?Math.max(s[k],Math.min(top,s[k]+pts)):s[k]+pts;d+=`, ${label} ${s[k]} → ${after}`;s[k]=after}
+     else if(eat||!s.boosted.includes(norm(v))){d+=`, ${label} ${s[k]} → ${s[k]+pts}`;s[k]+=pts;s.boosted.push(norm(v))}}}}
+  else if(m.type==='hurt'){const i={name:v,block:list(m.block),at:m.e};s.inj.push(i);windows[m.char].push({...i,end:Infinity});d=`ferimento: ${v}`}
+  else if(m.type==='heal'){const had=s.inj.some(x=>norm(x.name)===norm(v));if(!had)warn(`Cura de "${v}", mas ${nm} não tinha esse ferimento.`);s.inj=s.inj.filter(x=>norm(x.name)!==norm(v));for(const w of windows[m.char])if(norm(w.name)===norm(v)&&w.end===Infinity)w.end=m.s;d=`curou ${v}`}
+  log.push({pos:m.s,name:nm,desc:d,quote:q})}
+ for(const c of chars)for(const w of windows[c.id])for(const term of w.block)for(const [a,b] of findAll(text,term))
+  if(a>=w.at&&a<w.end)alerts.push({level:'verificar',pos:a,quote:snippet(text,a,b),msg:`"${text.slice(a,b)}" aparece enquanto ${c.name} está com ${w.name}. Confira se é ele e se a ação é possível.`});
+ for(const r of rules.filter(r=>+r.cost))for(const [a,b] of findAll(text,r.term)){const [ps,pe]=para(text,a);
+  if(!marks.some(m=>(m.type==='spend'||m.type==='attack')&&m.s<pe&&m.e>ps))alerts.push({level:'verificar',pos:a,quote:snippet(text,a,b),msg:`"${r.term}" custa ${r.cost} de energia, mas não há marcação de gasto neste parágrafo.`})}
+ for(const {m} of ev){if(m.type!=='spend')continue;const q=text.slice(m.s,m.e);
+  for(const r of rules)if(findAll(q,r.term).length&&Math.abs(+m.value)!==+r.cost)alerts.push({level:'erro',pos:m.s,quote:q,msg:`Gasto marcado (${m.value}) difere do custo de "${r.term}" (${r.cost}).`})}
+ alerts.sort((a,b)=>a.pos-b.pos);return{state:Object.values(st),log,alerts}}
+function para(t,i){const s=t.lastIndexOf('\n',i)+1;let e=t.indexOf('\n',i);return[s,e<0?t.length:e]}
+function snippet(t,a,b){const [s,e]=para(t,a);const x=Math.max(s,a-35),y=Math.min(e,b+35);return(x>s?'…':'')+t.slice(x,y)+(y<e?'…':'')}
+// liga personagens e marcações às regras por id, para renomear sem quebrar
+function migrate(D){D.items=D.items||[];let n=0;const newId=()=>'r'+Date.now().toString(36)+(n++)+Math.random().toString(36).slice(2,5);
+ for(const r of D.rules)r.id=r.id||newId();
+ const by=name=>D.rules.find(r=>r.term.trim()&&norm(r.term.trim())===norm((name||'').trim()));
+ for(const c of D.chars)if(!c.known){c.known=[];const left=[];for(const x of list(c.attacks)){const r=by(x);if(r)c.known.push(r.id);else left.push(x)}c.attacks=left.join(', ')}
+ for(const m of D.marks)if(m.type==='attack'&&!m.rule){const r=by(m.value);if(r)m.rule=r.id}
+ for(const i of D.items)i.id=i.id||'i'+newId();
+ const item=name=>{const t=(name||'').trim();if(!t)return'';let i=D.items.find(x=>norm(x.name.trim())===norm(t));if(!i){i={id:'i'+newId(),name:t,level:''};D.items.push(i)}return i.id};
+ for(const c of D.chars)if(!c.has){c.has=list(c.items).map(item);c.items=''}
+ for(const m of D.marks)if(['add','remove','use'].includes(m.type)&&m.item===undefined)m.item=item(m.value);
+ return D}
+function resolve(D){const get=id=>D.rules.find(r=>r.id===id),it=id=>(D.items||[]).find(i=>i.id===id)?.name.trim();
+ return{chars:D.chars.map(c=>({...c,items:[...(c.has||[]).flatMap(id=>it(id)?Array(qtyOf(c.qty?.[id])).fill(it(id)):[]),...list(c.items)].join(','),attacks:[...(c.known||[]).map(id=>get(id)?.term.trim()).filter(Boolean),...list(c.attacks)].join(',')})),
+ marks:D.marks.map(m=>m.type==='attack'&&get(m.rule)?{...m,value:get(m.rule).term}:it(m.item)?{...m,value:it(m.item)}:m)}}
+// ataques citados no texto e quem foi nomeado por último antes de cada um
+function mentions(text,chars,rules){const names=chars.flatMap(c=>[c.name,...list(c.alias)].flatMap(n=>findAll(text,n).map(([s,e])=>({s,e,id:c.id}))));
+ return rules.filter(r=>r.term.trim()).flatMap(r=>findAll(text,r.term).map(([s,e])=>{const [ps]=para(text,s),before=names.filter(n=>n.e<=s).sort((x,y)=>y.s-x.s)[0];
+  return{s,e,rule:r.id,char:before?.id||'',sure:!!before&&before.s>=ps}})).sort((x,y)=>x.s-y.s)}
+// confere um ataque no ponto do texto em que acontece
+function checkAttack(text,chars,rules,marks,bans,cand){const upto=[...marks.filter(m=>m.s<cand.s),cand];
+ return analyze(text,chars,rules,upto,bans).alerts.filter(a=>a.mark===cand)}
+
+const T={attack:'Ataque',damage:'Toma dano',spend:'Gasta energia',gain:'Recupera energia',add:'Ganha item',remove:'Perde item',use:'Usa item',hurt:'Ferimento',heal:'Cura'};
+function demo(){const text='Kael entrou na caverna e pegou uma tocha.\nUm lobo saltou e Kael lançou uma bola de fogo.\nA espada caiu no rio.\nEle lançou outra bola de fogo.\nDepois tentou correr até a saída.';
+ const mk=(q,type,value)=>({s:text.indexOf(q),e:text.indexOf(q)+q.length,type,value,char:'c1'});
+ return{text,chars:[{id:'c1',name:'Kael',alias:'',level:'3',group:'Aventureiros',hp:'80',hpmax:'100',atk:'10',def:'8',spd:'6',energy:'70',max:'100',attacks:'bola de fogo',items:'espada, corda',injury:'perna quebrada',block:'correr, pular, saltar'},{id:'c2',name:'Lobo',alias:'',level:'2',group:'Feras',hp:'60',hpmax:'60',atk:'12',def:'5',spd:'14',energy:'50',max:'50',attacks:'mordida',items:'',injury:'',block:''}],rules:[{term:'bola de fogo',level:'5',cost:'40'},{term:'mordida',level:'1',cost:'5'}],bans:[{from:'Aventureiros',to:'Guardiões'}],
+ marks:[mk('pegou uma tocha','add','tocha'),{...mk('lançou uma bola de fogo','attack','bola de fogo'),target:'c2'},mk('A espada caiu no rio','remove','espada'),mk('lançou outra bola de fogo','attack','bola de fogo')]}}
+let D;try{D=JSON.parse(localStorage.getItem('canone'))}catch(e){}D=D&&D.chars?D:demo();
+D.bans=D.bans||[];migrate(D);
+const save=()=>{try{localStorage.setItem('canone',JSON.stringify(D))}catch(e){}};
+let tab='Marcar',a=null,b=null,type='spend',editing=null,note='';
+const $=s=>document.querySelector(s),h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){$('#nav').innerHTML=['Marcar','Escrever','Fichas','Relatório'].map(n=>`<button class="${n===tab?'on':''}" data-tab="${n}">${n}</button>`).join('');
+ const v=$('#view');
+ if(tab==='Marcar'){const names=D.chars.flatMap(c=>[c.name,...list(c.alias)]).flatMap(n=>findAll(D.text,n));
+  const R=resolve(D),found=mentions(D.text,D.chars,D.rules),things=D.items.flatMap(x=>findAll(D.text,x.name)),verdict=D.marks.map(m=>{if(m.type!=='attack')return null;const c=R.marks[D.marks.indexOf(m)];return{m:c,al:checkAttack(D.text,R.chars,D.rules,R.marks.filter(x=>x!==c),D.bans,c)}});
+  const bad=analyze(D.text,R.chars,D.rules,R.marks,D.bans,D.items).alerts.filter(q=>q.mark).map(q=>q.pos);
+  let out='<p class="mut">Toque na primeira palavra e depois na última. Toque numa marcação para editar.</p><div class="card" id="read">';
+  const re=/\s+|[^\s]+/g;let m;while((m=re.exec(D.text))){const s=m.index,e=s+m[0].length,i=D.marks.findIndex(k=>k.s<e&&k.e>s),sp=!m[0].trim();
+   const cls=[i>=0?'m':'',a&&s<(b||a).e&&e>a.s?'sel':'',names.some(([x,y])=>x<e&&y>s)?'name':'',found.some(x=>x.s<e&&x.e>s)?'atk':'',things.some(([x,y])=>x<e&&y>s)?'itm':'',D.marks[i]&&verdict[i]?.al.length?'bad':(i>=0&&isItem(D.marks[i].type)&&bad.includes(D.marks[i].s))?'bad':''].join(' ');
+   out+=`<span class="${cls}" ${i>=0?`style="background:var(--${D.marks[i].type})" data-mark="${i}"`:''} ${sp?'':`data-s="${s}" data-e="${e}"`}>${h(m[0])}</span>`}
+  v.innerHTML=out+'</div><div class="row">'+Object.entries(T).map(([k,n])=>`<span class="m" style="background:var(--${k});padding:0 6px;font-size:.8rem">${n}</span>`).join('')+'</div>';
+  const nm=id=>D.chars.find(c=>c.id===id)?.name,rn=id=>D.rules.find(r=>r.id===id)?.term;
+  const rows=verdict.map((x,i)=>x&&{i,...x}).filter(Boolean).sort((x,y)=>x.m.s-y.m.s);
+  v.innerHTML+='<h2>Ataques marcados</h2>'+(rows.map(x=>`<div class="card ${x.al.some(q=>q.level==='erro')?'erro':''}" data-mark="${x.i}"><b>${h(nm(x.m.char))}: ${h(x.m.value)}${x.m.target?' em '+h(nm(x.m.target)):''}</b>${verdictHtml(x.al)}</div>`).join('')||'<p class="mut">Nenhum ainda.</p>');
+  const open=found.filter(x=>!D.marks.some(m=>m.s<x.e&&m.e>x.s));
+  if(open.length)v.innerHTML+='<h2>Ataques citados sem marcação</h2>'+open.map(x=>`<div class="card"><b>${h(rn(x.rule))}</b><p>${x.char?h(nm(x.char))+(x.sure?'':' (sugestão, confira)'):'Personagem não identificado'}<br><small>${h(snippet(D.text,x.s,x.e))}</small></p><button data-s="${x.s}" data-e="${x.e}" data-quick="1">Revisar e marcar</button></div>`).join('')}
+ if(tab==='Escrever')v.innerHTML=`<label for="tx">Capítulo (digite ou cole)</label><textarea id="tx" rows="16">${h(D.text)}</textarea><div class="row"><button class="on" data-act="savetext">Salvar texto</button></div><p class="mut">${h(note)}</p><div class="row"><button data-act="blank">Começar do zero</button><button data-act="demo">Restaurar exemplo</button></div>`;
+ if(tab==='Fichas'){const f=(o,k,l,i,w)=>`<label for="${w}${i}${k}">${l}</label><input id="${w}${i}${k}" data-w="${w}" data-i="${i}" data-k="${k}" value="${h(o[k])}">`;
+  v.innerHTML='<h2>Personagens (estado no início do capítulo)</h2>'+D.chars.map((c,i)=>`<div class="card">${f(c,'name','Nome',i,'chars')}${f(c,'alias','Apelidos (separe por vírgula)',i,'chars')}${f(c,'level','Nível',i,'chars')}${f(c,'group','Grupo',i,'chars')}${f(c,'hp','Vida inicial',i,'chars')}${f(c,'hpmax','Vida máxima',i,'chars')}${f(c,'atk','Ataque (atk)',i,'chars')}${f(c,'def','Defesa (def)',i,'chars')}${f(c,'spd','Velocidade (spd)',i,'chars')}${f(c,'energy','Energia inicial',i,'chars')}${f(c,'max','Energia máxima',i,'chars')}${picker(c,i)}${bag(c,i)}${f(c,'injury','Ferimento inicial',i,'chars')}${f(c,'block','Palavras bloqueadas pelo ferimento (inclua variações: correr, correu)',i,'chars')}<div class="row"><button data-del="chars" data-i="${i}">Excluir personagem</button></div></div>`).join('')+'<button data-act="addc">Adicionar personagem</button><h2>Regras de ataque</h2>'+D.rules.map((r,i)=>`<div class="card">${f(r,'term','Ataque ou poder',i,'rules')}${f(r,'level','Nível mínimo (vazio = livre)',i,'rules')}${f(r,'cost','Custo de energia',i,'rules')}<div class="row"><button data-del="rules" data-i="${i}">Excluir regra</button></div></div>`).join('')+'<button data-act="addr">Adicionar ataque</button><h2>Lista de itens</h2>'+D.items.map((x,i)=>`<div class="card">${f(x,'name','Item',i,'items')}${sel(x,'func','Função',i,[['','Nenhuma'],['cura','Cura (vida)'],['atk','Boost de ataque'],['def','Boost de defesa'],['spd','Boost de velocidade'],['energia','Boost de energia']])}${f(x,'points','Pontos da função',i,'items')}${sel(x,'consume','Gasta uma unidade ao usar?',i,[['','Não (equipamento)'],['sim','Sim (consumível)']])}${f(x,'level','Nível mínimo para usar (vazio = livre)',i,'items')}<div class="row"><button data-del="items" data-i="${i}">Excluir item</button></div></div>`).join('')+'<button data-act="addi">Adicionar item</button><h2>Quem não pode atacar quem</h2><p class="mut">A proibição vale em um sentido. Se for mútua, cadastre também o inverso.</p>'+D.bans.map((x,i)=>`<div class="card">${f(x,'from','Este grupo',i,'bans')}${f(x,'to','não pode atacar este grupo',i,'bans')}<div class="row"><button data-del="bans" data-i="${i}">Excluir proibição</button></div></div>`).join('')+'<button data-act="addb">Adicionar proibição</button>'}
+ if(tab==='Relatório'){const R=resolve(D),r=analyze(D.text,R.chars,D.rules,R.marks,D.bans,D.items);
+  v.innerHTML=`<h2>Alertas (${r.alerts.length})</h2>`+(r.alerts.map(x=>`<div class="card ${x.level==='erro'?'erro':''}"><b>${x.level==='erro'?'Erro':'Verificar'}</b><p>${h(x.msg)}</p><small>“${h(x.quote)}”</small></div>`).join('')||'<p>Nenhum alerta pelas marcações e palavras cadastradas. Isso não garante que o texto esteja sem erros.</p>')+'<h2>Estado no fim do capítulo</h2>'+r.state.map(s=>`<div class="card"><b>${h(s.c.name)}</b><p>Energia: ${s.en}${s.max?'/'+s.max:''}<br>Vida: ${s.hp}${s.hpmax?'/'+s.hpmax:''}<br>Atk ${s.atk} · Def ${s.def} · Spd ${s.spd}<br>Itens: ${h(bagText(s.items)||'nenhum')}<br>Ferimentos: ${h(s.inj.map(i=>i.name).join(', ')||'nenhum')}</p></div>`).join('')+'<h2>Mudanças em ordem</h2>'+r.log.map(l=>`<p>${h(l.name)}: ${h(l.desc)}</p>`).join('')+'<h2>Revisão por IA</h2><p class="mut">O protótipo não chama IA. Copie o pedido e cole no chat que preferir.</p><button class="on" data-act="copy">Copiar pedido para IA</button><p id="msg" class="mut"></p><textarea id="pr" rows="6" readonly hidden></textarea>'}
+ sheet()}
+const picker=(c,i)=>`<label>Ataques que conhece</label>${D.rules.map(r=>`<label class="chk"><input type="checkbox" id="k${i}${r.id}" data-known="${r.id}" data-i="${i}" ${c.known.includes(r.id)?'checked':''}><span data-rn="${r.id}">${h(r.term||'(sem nome)')}</span></label>`).join('')||'<p class="mut">Cadastre ataques em Regras de ataque, abaixo.</p>'}${c.attacks?`<p class="mut">Sem regra correspondente: ${h(c.attacks)}. Crie a regra com o mesmo nome e marque aqui. <button data-act="dropold" data-i="${i}">Descartar</button></p>`:''}`;
+const bag=(c,i)=>`<label>Inventário inicial</label>${D.items.map(x=>`<label class="chk"><input type="checkbox" id="h${i}${x.id}" data-has="${x.id}" data-i="${i}" ${c.has.includes(x.id)?'checked':''}><span data-rn="${x.id}">${h(x.name||'(sem nome)')}</span></label>${c.has.includes(x.id)?`<label for="n${i}${x.id}">Quantidade</label><input id="n${i}${x.id}" type="number" min="1" inputmode="numeric" data-qty="${x.id}" data-i="${i}" value="${h(c.qty?.[x.id]??1)}">`:''}`).join('')||'<p class="mut">Cadastre itens em Lista de itens, abaixo.</p>'}`;
+const sel=(o,k,l,i,opts)=>`<label for="s${i}${k}">${l}</label><select id="s${i}${k}" data-w="items" data-i="${i}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${(o[k]||'')===v?'selected':''}>${t}</option>`).join('')}</select>`;
+const isItem=t=>['add','remove','use'].includes(t);
+const options=(who,sel)=>{const known=D.chars.find(c=>c.id===who)?.known||[],rs=D.rules.filter(r=>r.term.trim()).sort((x,y)=>known.includes(y.id)-known.includes(x.id));return'<option value="">Escolha o ataque</option>'+rs.map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${h(r.term)}${known.includes(r.id)?'':' (não conhece)'}</option>`).join('')};
+const verdictHtml=al=>al.length?al.map(q=>`<p>${q.level==='erro'?'✗':'?'} ${h(q.msg)}</p>`).join(''):'<p>✓ Pelas fichas e regras, pode usar.</p>';
+function candidate(){const R=resolve(D),r=D.rules.find(x=>x.id===$('#val').value);if(!r||!$('#who').value)return null;
+ const c={s:a.s,e:a.e,type:'attack',value:r.term,rule:r.id,char:$('#who').value,target:$('#tgt').value};
+ return checkAttack(D.text,R.chars,D.rules,R.marks.filter((m,i)=>i!==editing),D.bans,c)}
+function live(){const box=$('#chk');if(!box)return;const al=candidate(),c=D.chars.find(x=>x.id===$('#who').value),r=D.rules.find(x=>x.id===$('#val').value);
+ box.innerHTML=al?`<small>${h(c.name)}: nível ${h(c.level||'?')}. ${h(r.term)}: nível mínimo ${h(r.level||'livre')}, custo ${h(r.cost||0)}.</small>`+verdictHtml(al):''}
+function suggest(){if(type!=='attack'||editing!=null||!a)return;const x=mentions(D.text,D.chars,D.rules).find(x=>x.s<a.e&&x.e>a.s);if(!x)return;
+ $('#val').innerHTML=options(x.char||$('#who').value,x.rule);if(x.char){$('#who').value=x.char;$('#val').innerHTML=options(x.char,x.rule)}
+ if(!x.sure)$('#err').textContent=x.char?'Personagem sugerido pelo último nome citado. Confira.':'Escolha o personagem.';live()}
+function sheet(){const s=$('#sheet');if(tab!=='Marcar'||!a){s.hidden=true;return}s.hidden=false;const k=editing!=null?D.marks[editing]:{};
+ const num=['spend','gain','damage'].includes(type);
+ s.innerHTML=`<div class="row">${Object.entries(T).map(([t,n])=>`<button class="sw ${t===type?'on':''}" style="box-shadow:inset 0 0 0 40px var(--${t})" data-type="${t}">${n}</button>`).join('')}</div><label for="who">Personagem</label><select id="who">${D.chars.map(c=>`<option value="${c.id}" ${k.char===c.id?'selected':''}>${h(c.name)}</option>`).join('')}</select>${type==='attack'?`<label for="val">Ataque</label><select id="val">${options(k.char||D.chars[0]?.id,k.rule)}</select><label for="tgt">Alvo</label><select id="tgt"><option value="">Sem alvo definido</option>${D.chars.map(c=>`<option value="${c.id}" ${k.target===c.id?'selected':''}>${h(c.name)}</option>`).join('')}</select><div id="chk" aria-live="polite"></div>`:`<label for="val">${num?(type==='damage'?'Pontos de dano':'Quantidade de energia'):type==='hurt'||type==='heal'?'Nome do ferimento':'Nome do item'}</label><input id="val" ${num?'type="number" inputmode="numeric" min="1"':''} value="${h(isItem(type)?D.items.find(x=>x.id===k.item)?.name??k.value:k.value)}" ${isItem(type)?'list="cat" autocomplete="off"':''}>${isItem(type)?`<datalist id="cat">${D.items.filter(x=>x.name.trim()).map(x=>`<option value="${h(x.name)}">`).join('')}</datalist><small>Um nome novo entra na lista de itens.</small><label for="qt">Quantidade</label><input id="qt" type="number" min="1" inputmode="numeric" value="${h(k.qty||1)}">`:''}`}${type==='hurt'?`<label for="blk">Palavras bloqueadas (vírgula)</label><input id="blk" value="${h(k.block)}">`:''}<div class="row"><button class="on" data-act="mark">Marcar</button>${editing!=null?'<button data-act="unmark">Remover</button>':''}<button data-act="cancel">Cancelar</button></div><small id="err"></small>`;live()}
+const clear=()=>{a=b=null;editing=null};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-s],[data-mark],[data-type],[data-act],[data-del]');if(!t)return;const d=t.dataset;
+ if(d.tab){tab=d.tab;note='';clear()}
+ else if(d.mark!==undefined){editing=+d.mark;const k=D.marks[editing];a={s:k.s,e:k.e};b=null;type=k.type}
+ else if(d.s){const w={s:+d.s,e:+d.e};if(d.quick||!a||b||editing!=null){clear();a=w}else{b={s:Math.min(a.s,w.s),e:Math.max(a.e,w.e)};a=b}
+  const x=mentions(D.text,D.chars,D.rules).find(x=>x.s<a.e&&x.e>a.s&&!D.marks.some(m=>m.s<x.e&&m.e>x.s));
+  if(x){type='attack';a={s:Math.min(a.s,x.s),e:Math.max(a.e,x.e)};if(b)b=a}
+  let found='';if(!x)for(const i of D.items)for(const [s,e] of findAll(D.text,i.name))if(!found&&s<a.e&&e>a.s){found=i.name;if(!['add','remove','use'].includes(type))type='use';a={s:Math.min(a.s,s),e:Math.max(a.e,e)};if(b)b=a}
+  render();suggest();if(found&&isItem(type))$('#val').value=found;return}
+ else if(d.type){const v=$('#val').value,w=$('#who').value;type=d.type;sheet();$('#who').value=w;if(type==='attack'){$('#val').innerHTML=options(w,D.rules.find(r=>r.term===v||r.id===v)?.id);if(!$('#val').value)suggest();live()}else $('#val').value=D.rules.find(r=>r.id===v)?.term||v;return}
+ else if(d.del){if(d.del==='items'){const x=D.items[d.i];for(const m of D.marks)if(m.item===x.id){m.value=x.name;m.item=''}for(const c of D.chars)c.has=c.has.filter(y=>y!==x.id)}if(d.del==='rules'){const r=D.rules[d.i];for(const m of D.marks)if(m.rule===r.id){m.value=r.term;delete m.rule}for(const c of D.chars)c.known=c.known.filter(x=>x!==r.id)}D[d.del].splice(+d.i,1);if(d.del==='chars')D.marks=D.marks.filter(m=>D.chars.some(c=>c.id===m.char));save()}
+ else if(d.act==='mark'){const rid=type==='attack'?$('#val').value:'',v=rid?D.rules.find(r=>r.id===rid).term:$('#val').value.trim(),num=['spend','gain','damage'].includes(type);if(!$('#who').value){$('#err').textContent='Cadastre um personagem em Fichas.';return}if(!v||(num&&!(+v>0))){$('#err').textContent=num?'Informe um número maior que zero.':'Preencha o nome.';return}
+  const k={s:a.s,e:a.e,type,value:v,char:$('#who').value,block:$('#blk')?.value||'',target:$('#tgt')?.value||'',rule:rid,item:isItem(type)?undefined:'',qty:$('#qt')?.value||''};if(editing!=null)D.marks.splice(editing,1);
+  if(D.marks.some(m=>m.s<k.e&&m.e>k.s)){if(editing!=null)D.marks.splice(editing,0,{...k});$('#err').textContent='Esse trecho já tem uma marcação. Escolha outras palavras.';return}D.marks.push(k);if(!isItem(type))delete k.item;migrate(D);save();clear()}
+ else if(d.act==='unmark'){D.marks.splice(editing,1);save();clear()}
+ else if(d.act==='cancel')clear()
+ else if(d.act==='savetext'){const n=$('#tx').value.normalize('NFC'),r=remap(D.text,n,D.marks);D.text=n;D.marks=r.kept;save();note=r.lost?`Texto salvo. ${r.lost} marcação(ões) em trechos alterados foram removidas.`:'Texto salvo.'}
+ else if(d.act==='blank'||d.act==='demo'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para apagar tudo';return}D=migrate(d.act==='demo'?demo():{text:'',chars:[],rules:[],bans:[],marks:[]});save();note=''}
+ else if(d.act==='addc'){D.chars.push({id:'c'+Date.now(),name:'Novo personagem',hp:'100',hpmax:'100',atk:'10',def:'10',spd:'10',alias:'',attacks:'',known:[],has:[],level:'1',group:'',energy:'100',max:'100',items:'',injury:'',block:''});save()}
+ else if(d.act==='addr'){D.rules.push({term:'',level:'',cost:'10'});migrate(D);save()}
+ else if(d.act==='dropold'){D.chars[d.i].attacks='';save()}
+ else if(d.act==='addi'){D.items.push({name:'',level:'',func:'',points:'',consume:''});migrate(D);save()}
+ else if(d.act==='addb'){D.bans.push({from:'',to:''});save()}
+ else if(d.act==='copy'){const R=resolve(D),r=analyze(D.text,R.chars,D.rules,R.marks,D.bans,D.items);const p='Você é revisor de consistência. Não escreva nem reescreva a história. Cite o trecho e a regra em cada alerta; sem dados, diga que não há dados.\n\nFICHAS (estado inicial):\n'+JSON.stringify(R.chars.map(({known,has,...c})=>c))+'\nITENS:\n'+JSON.stringify(D.items.map(({id,...i})=>i))+'\nREGRAS:\n'+JSON.stringify(D.rules)+'\nPROIBIÇÕES ENTRE GRUPOS (de -> para):\n'+JSON.stringify(D.bans)+'\nMUDANÇAS MARCADAS, EM ORDEM:\n'+r.log.map(l=>`- ${l.name}: ${l.desc} (trecho: ${l.quote})`).join('\n')+'\n\nTEXTO:\n'+D.text;
+  const fb=()=>{const x=$('#pr');x.hidden=false;x.value=p;x.select();$('#msg').textContent='Copie o texto selecionado abaixo.'};
+  try{navigator.clipboard.writeText(p).then(()=>$('#msg').textContent='Pedido copiado.',fb)}catch(e){fb()}return}
+ render()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='who'&&type==='attack')$('#val').innerHTML=options(t.value,$('#val').value);
+ if(['who','val','tgt'].includes(t.id))live();
+ if(t.dataset.has){const c=D.chars[t.dataset.i];c.has=c.has.filter(x=>x!==t.dataset.has);if(t.checked)c.has.push(t.dataset.has);save();render();document.getElementById(t.id)?.focus({preventScroll:true})}
+ if(t.dataset.known){const c=D.chars[t.dataset.i];c.known=c.known.filter(x=>x!==t.dataset.known);if(t.checked)c.known.push(t.dataset.known);save()}});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.qty){const c=D.chars[d.i];c.qty={...c.qty,[d.qty]:e.target.value};save()}
+ if(d.w){D[d.w][d.i][d.k]=e.target.value;if((d.w==='rules'&&d.k==='term')||(d.w==='items'&&d.k==='name'))document.querySelectorAll(`[data-rn="${D[d.w][d.i].id}"]`).forEach(x=>x.textContent=e.target.value||'(sem nome)');save()}});
+render();
+</script>
