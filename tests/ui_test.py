@@ -1,5 +1,11 @@
 from pathlib import Path
-URL=(Path(__file__).resolve().parent.parent/'index.html').as_uri()
+import threading,functools,http.server
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+# servidor local: em file:// o Chromium às vezes perde o localStorage ao recarregar
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(Path(__file__).resolve().parent.parent)))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+URL=f'http://127.0.0.1:{srv.server_port}/index.html'
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[]
