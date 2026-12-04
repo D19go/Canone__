@@ -20,5 +20,5 @@ Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 
 ## APK
 O app Android (pasta `android/`) é uma WebView com a mesma página, sem permissão de internet.
-O GitHub Actions gera o APK a cada envio: aba **Actions** → execução mais recente → artefato `canone-vivo-apk`.
+O GitHub Actions gera o APK a cada envio e publica em **Releases** como `CanoneVivo.apk`.
 É um APK de depuração: a assinatura pode mudar entre execuções, e atualizar pode exigir desinstalar (apaga os dados).
