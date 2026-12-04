@@ -17,3 +17,8 @@ Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 - Detecção por nome exato.
 - Atk, def e spd são registrados, sem cálculo de combate.
 - Não há IA integrada; o app copia um pedido para colar em um chat.
+
+## APK
+O app Android (pasta `android/`) é uma WebView com a mesma página, sem permissão de internet.
+O GitHub Actions gera o APK a cada envio: aba **Actions** → execução mais recente → artefato `canone-vivo-apk`.
+É um APK de depuração: a assinatura pode mudar entre execuções, e atualizar pode exigir desinstalar (apaga os dados).
