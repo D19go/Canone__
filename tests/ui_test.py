@@ -9,7 +9,10 @@ URL=f'http://127.0.0.1:{srv.server_port}/index.html'
 from playwright.sync_api import sync_playwright
 def sel(g,word,nth=0):
     g.evaluate("""([w,n])=>{const x=document.querySelector('#tx');let i=-1;for(let k=0;k<=n;k++)i=x.value.indexOf(w,i+1);x.focus();x.setSelectionRange(i,i+w.length);document.dispatchEvent(new Event('selectionchange'))}""",[word,nth])
-def tab(g,n):g.click(f'nav [data-tab="{n}"]')
+def tab(g,n):
+    g.click(f'nav [data-tab="{n}"]')
+    if n=='Relatório' and g.locator('#view [data-act=review]').count():g.locator('#view [data-act=review]').click()
+def sec(g,n):g.click(f'[data-sec="{n}"]')
 def view(g):return g.inner_text('#view')
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
@@ -32,7 +35,7 @@ with sync_playwright() as p:
     assert abs(g.eval_on_selector('#back','e=>e.scrollHeight')-g.eval_on_selector('#tx','e=>e.clientHeight'))<=3 or g.eval_on_selector('#tx','e=>e.clientHeight')>=360
     g.click('#bar [data-act=legend]');assert 'Linha laranja' in g.inner_text('#sheet');g.click('#sheet [data-act=cancel]')
     # sinônimo
-    tab(g,'Fichas');g.click('[data-act=adds]');g.fill('#syn0word','correr');g.fill('#syn0alts','fugiu')
+    tab(g,'Fichas');sec(g,'Sinônimos');g.click('[data-act=adds]');g.fill('#syn0word','correr');g.fill('#syn0alts','fugiu')
     # segundo capítulo herda estado
     tab(g,'Escrever');g.click('[data-act=newcap]');g.fill('#tx','Kael fugiu. Kael lançou bola de fogo.')
     tab(g,'Relatório');t=view(g);assert '"fugiu" aparece' in t and 'Energia: 0/100' in t and 'tocha' in t,t
@@ -45,7 +48,7 @@ with sync_playwright() as p:
     tab(g,'Backup');g.fill('#in','{"x":1}');g.click('[data-act=import]');assert 'não é um backup' in g.inner_text('#imsg')
     g.fill('#in',bk);g.click('[data-act=import]');g.click('[data-act=import]');assert g.locator('#cap option').count()==2
     # fichas: renomear item e excluir ataque continuam funcionando
-    tab(g,'Fichas');g.fill('#items0name','lâmina');g.locator('[data-del=rules]').first.click();tab(g,'Relatório');tab(g,'Escrever')
+    tab(g,'Fichas');sec(g,'Itens');g.fill('#items0name','lâmina');sec(g,'Ataques');g.locator('[data-del=rules]').first.click();tab(g,'Relatório');tab(g,'Escrever')
     g.select_option('#cap','0');tab(g,'Relatório');assert 'perdeu lâmina' in view(g),view(g)
     assert g.evaluate('document.documentElement.scrollWidth')<=390
     # dados da versão anterior viram capítulo 1
@@ -53,9 +56,28 @@ with sync_playwright() as p:
     assert not err,err;print('interface ok');b.close()
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
-    g.goto(URL);tab(g,'Fichas');g.click('[data-act=adds]');g.fill('#syn0word','correr');g.click('[data-act=sug]')
+    g.goto(URL);tab(g,'Fichas');sec(g,'Sinônimos');g.click('[data-act=adds]');g.fill('#syn0word','correr');g.click('[data-act=sug]')
     assert g.input_value('#syn0alts')=='' and not g.is_checked('#sug [data-syn][value=disparar]')
     g.uncheck('#sug [data-form][value=corro]');g.check('#sug [data-syn][value=disparar]');assert not g.is_checked('#sug [data-form][value=corro]')
     g.uncheck('#sug [data-form][value=disparo]');g.click('[data-act=sugadd]');v=g.input_value('#syn0alts').split(', ')
     assert 'correu' in v and 'disparou' in v and 'corro' not in v and 'disparo' not in v and 'fugir' not in v and 'correr' not in v,v
     assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('sugestões na interface ok');b.close()
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);g.evaluate("window.n=0;const o=story;story=(...a)=>{n++;return o(...a)};0")
+    assert g.locator('#back .er,#back .wr').count()==0 and 'quando você tocar' in g.inner_text('#under')
+    g.click('#tx');g.keyboard.type(' mais texto');assert g.evaluate('n')==0
+    g.click('#bar [data-act=review]');assert g.evaluate('n')==1 and 'precisa de 40' in view(g)
+    g.click('nav [data-tab="Escrever"]');assert g.locator('#back .er').count()>0
+    g.click('#tx');g.keyboard.type('a');assert g.locator('#back .er,#back .wr').count()==0 and g.evaluate('n')==1
+    g.click('nav [data-tab="Relatório"]');assert 'Houve mudanças' in view(g) and g.evaluate('n')==1
+    g.click('nav [data-tab="Fichas"]');assert g.locator('#items0name').count()==0 and g.locator('#chars0name').count()==1
+    assert g.locator('[data-qty]').count()==0
+    q=g.locator('.card').first.locator('[data-act=qty]').first;box=q.bounding_box();assert box['x']>250,box;q.click()
+    g.click('[data-act=more]');g.click('[data-act=more]');assert g.input_value('#pq')=='3';g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/pop.png');g.click('[data-act=qtyok]')
+    assert 'x3' in q.inner_text();g.reload();g.click('nav [data-tab="Fichas"]');assert 'x3' in q.inner_text()
+    q.click();g.click('[data-act=pick][data-n="10"]');g.click('[data-act=qtyno]');assert 'x3' in q.inner_text()
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/fichas.png')
+    for n in ['Ataques','Itens','Grupos','Sinônimos','Personagens']:
+        sec(g,n);assert g.evaluate('document.documentElement.scrollWidth')<=390,n
+    assert not err,err;print('salvar, seções e quantidade ok');b.close()

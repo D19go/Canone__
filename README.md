@@ -13,6 +13,7 @@ Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 - `python3 tests/ui_test.py`: testes de interface (requer Playwright)
 
 ## Limitações
+- A revisão roda ao tocar em Salvar e revisar.
 - Capítulos seguem a ordem; flashbacks não alteram o estado.
 - Sem assinatura fixa no APK: use a aba Backup antes de atualizar.
 - Detecção por nome exato ou sinônimo cadastrado. O app sugere conjugações (regulares e poucos irregulares) e sinônimos de uma lista pequena, para aprovação.
