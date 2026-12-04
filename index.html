@@ -43,7 +43,8 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 </style>
 <main>
 <header><div><h1>Cânone Vivo</h1><small id="now"></small></div><button data-tab="Histórias" id="lib">▦ Histórias</button></header>
-<p id="full" class="card erro" role="alert" hidden>Não foi possível salvar: o armazenamento do aparelho para o app pode estar cheio. Copie o backup antes de fechar e remova imagens ou histórias.</p>
+<p id="full" class="card erro" role="alert" hidden>Não foi possível salvar: o armazenamento pode estar cheio. Salve um backup antes de fechar.</p>
+<p id="broken" class="card erro" role="alert" hidden></p>
 <nav id="nav"></nav><div id="view"></div>
 </main><div id="pop" hidden></div><div id="bar" hidden></div><div id="sheet" hidden></div>
 <script>
@@ -180,6 +181,26 @@ function conjugate(verb){const v=(verb||'').trim().toLowerCase();if(IRREG[v])ret
 const SYN={correr:['disparar','fugir','galopar'],pular:['saltar'],saltar:['pular'],andar:['caminhar','marchar'],caminhar:['andar','marchar'],atacar:['golpear','investir','agredir'],lutar:['combater','batalhar','duelar'],lançar:['arremessar','atirar','disparar'],pegar:['agarrar','apanhar','segurar'],levantar:['erguer'],escalar:['subir','trepar'],voar:['planar','flutuar'],nadar:['mergulhar'],gritar:['berrar','urrar'],falar:['conversar','sussurrar','gritar'],usar:['utilizar','empregar'],carregar:['levar','arrastar'],curar:['sarar','cicatrizar'],olhar:['observar','enxergar','espiar'],fugir:['escapar','correr']};
 // aceita o verbo ou uma conjugação dele como ponto de partida
 function suggestions(word){const w=norm((word||'').trim()),base=Object.keys(SYN).find(k=>norm(k)===w||conjugate(k).some(x=>norm(x)===w));return{base:base||(word||'').trim().toLowerCase(),syns:SYN[base]||[]}}
+// armazenamento em arquivos: um por história e um por imagem
+const imgNames=new Map();
+function imgName(u){let n=imgNames.get(u);if(n)return n;let a=2166136261,b=5381;for(let i=0;i<u.length;i++){const c=u.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}
+ n=`img-${(a>>>0).toString(16)}-${(b>>>0).toString(16)}-${u.length}.img`;imgNames.set(u,n);return n}
+// a ordem das chaves é a ordem de gravação: imagens, histórias e por último o índice
+function pack(L){const imgs={},stories={},ref=u=>{if(!u)return'';const n=imgName(u);imgs[n]=u;return n};
+ for(const x of L.list)stories[`story-${x.id}.json`]=JSON.stringify({id:x.id,title:x.title,img:ref(x.img),D:{...x.D,chars:x.D.chars.map(c=>({...c,img:ref(c.img)}))}});
+ return{...imgs,...stories,'library.json':JSON.stringify({v:1,cur:L.cur,order:L.list.map(x=>x.id)})}}
+// store: {list(), read(nome)}. Arquivo com defeito vai para broken e nunca é apagado.
+function unpack(store){const names=store.list(),cache=new Map(),broken=[],found=names.filter(n=>/^story-[\w-]+\.json$/.test(n));
+ const get=n=>{if(!names.includes(n))return null;try{const t=store.read(n);if(typeof t==='string'){cache.set(n,t);return t}}catch(e){}return null};
+ let meta=null;if(names.includes('library.json')){try{meta=JSON.parse(get('library.json'));if(!Array.isArray(meta.order))meta=null}catch(e){meta=null}if(!meta)broken.push('library.json')}
+ const order=meta?meta.order.map(i=>`story-${i}.json`):found,list=[];
+ const img=n=>{if(!n)return'';const t=get(n);if(t==null){broken.push(n);return''}return t};
+ for(const n of order){try{const x=JSON.parse(get(n));if(!Array.isArray(x.D.chars)||!Array.isArray(x.D.rules))throw 0;x.img=img(x.img);for(const c of x.D.chars)c.img=img(c.img);list.push(x)}catch(e){broken.push(n)}}
+ for(const n of broken)cache.delete(n);
+ return{L:list.length?{cur:meta?meta.cur:0,list}:null,cache,broken}}
+// grava só o que mudou; apaga sobras apenas depois que tudo foi gravado
+function sync(store,L,cache){const files=pack(L);for(const[n,t]of Object.entries(files)){if(cache.get(n)===t)continue;if(!store.write(n,t))return false;cache.set(n,t)}
+ for(const n of[...cache.keys()])if(!(n in files)){store.remove(n);cache.delete(n)}return true}
 
 const T={attack:'Ataque',damage:'Toma dano',spend:'Gasta energia',gain:'Recupera energia',add:'Ganha item',remove:'Perde item',use:'Usa item',hurt:'Ferimento',heal:'Cura'};
 function demo(){const text='Kael entrou na caverna e pegou uma tocha.\nUm lobo saltou e Kael lançou uma bola de fogo.\nA espada caiu no rio.\nEle lançou outra bola de fogo.\nDepois tentou correr até a saída.';
@@ -192,14 +213,24 @@ const blank=()=>migrate({text:'',chars:[],rules:[],bans:[],marks:[]});
 const story_=(title,data)=>({id:uid(),title,img:'',D:data});
 const safeImg=x=>typeof x==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x)?x:'';
 function prepare(d){d.bans=d.bans||[];migrate(d);for(const c of d.chars)c.img=safeImg(c.img);return d}
-let L=read('canone-lib');
-if(!L||!Array.isArray(L.list)||!L.list.length){const old=read('canone');L={cur:0,list:[story_(old&&old.chars?'Minha história':'Exemplo',old&&old.chars?old:demo())]}}
+// no app Android os dados vão para arquivos; no navegador continuam no localStorage
+const N=window.CanoneFiles;
+const store=N?{list:()=>JSON.parse(N.list()),read:n=>N.read(n),write:(n,t)=>N.write(n,t),remove:n=>N.remove(n)}:null;
+let cache=new Map(),broken=[],L=null;
+if(store){const r=unpack(store);L=r.L;cache=r.cache;broken=r.broken}
+// primeira abertura (ou navegador): aproveita o que estiver no localStorage
+if(!L&&!broken.length)L=read('canone-lib');
+if(!L||!Array.isArray(L.list)||!L.list.length){const old=read('canone');L=broken.length?{cur:0,list:[story_('Nova história',blank())]}:{cur:0,list:[story_(old&&old.chars?'Minha história':'Exemplo',old&&old.chars?old:demo())]}}
 for(const x of L.list){prepare(x.D);x.img=safeImg(x.img)}
 L.cur=Math.min(Math.max(L.cur||0,0),L.list.length-1);
-let D=L.list[L.cur].D,rev=null,dirty=false,sec='Personagens',openChar=null,openStory=null,failed=false;
-// keep: gravação que não muda o resultado da revisão
-const save=keep=>{if(keep!==true)dirty=true;L.list[L.cur].D=D;try{localStorage.setItem('canone-lib',JSON.stringify(L));localStorage.removeItem('canone');failed=false}catch(e){failed=true}
- const w=document.getElementById('full');if(w)w.hidden=!failed;return!failed};
+let D=L.list[L.cur].D,rev=null,dirty=false,sec='Personagens',openChar=null,openStory=null,failed=false,timer=0,picked=null;
+function flush(){clearTimeout(timer);timer=0;L.list[L.cur].D=D;try{if(store){if(!sync(store,L,cache))throw 0}else{localStorage.setItem('canone-lib',JSON.stringify(L));localStorage.removeItem('canone')}failed=false}catch(e){failed=true}
+ const w=document.getElementById('full');if(w)w.hidden=!failed;return!failed}
+// keep: gravação que não muda o resultado da revisão; later: pode esperar a pausa na digitação
+const save=(keep,later)=>{if(keep!==true)dirty=true;L.list[L.cur].D=D;if(store&&later){clearTimeout(timer);timer=setTimeout(flush,400);return true}return flush()};
+window.flushNow=()=>{if(timer)flush()};
+addEventListener('pagehide',window.flushNow);document.addEventListener('visibilitychange',window.flushNow);
+if(store)flush();
 function switchStory(i){L.cur=i;D=L.list[i].D;rev=null;dirty=false;openChar=null;openStory=null;sec='Personagens';caret=[0,0];save(true)}
 let tab='Escrever',a=null,b=null,type='spend',editing=null,note='';
 const $=s=>document.querySelector(s),h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -226,7 +257,7 @@ function render(){$('#now').textContent=L.list[L.cur].title||'(sem título)';$('
  if(tab==='Histórias')v.innerHTML=library();
  if(tab==='Escrever'){v.innerHTML=`<label for="cap">Capítulo</label><select id="cap">${D.chapters.map((c,i)=>`<option value="${i}" ${i===D.cur?'selected':''}>${i+1}. ${h(c.title)}</option>`).join('')}</select><label for="title">Título</label><input id="title" value="${h(ch.title)}"><div class="row"><button class="on" data-act="review">Salvar e revisar</button><button data-act="newcap">Novo capítulo</button>${D.chapters.length>1?'<button data-act="delcap">Excluir capítulo</button>':''}</div><p class="mut" id="note" aria-live="polite">${h(note)}</p><div id="ed"><div id="back" aria-hidden="true"></div><textarea id="tx" aria-label="Texto do capítulo" placeholder="Escreva aqui">${h(ch.text)}</textarea></div><div id="under"></div><div class="row"><button data-act="blank">Começar do zero</button><button data-act="demo">Restaurar exemplo</button></div>`;
   paint();under()}
- if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">O backup inclui todas as histórias e imagens. Copie o texto e guarde em um lugar seguro, como um documento ou e-mail para você.</p><button class="on" data-act="export">Copiar backup</button><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Importar backup</button></div><p id="imsg" class="mut"></p>`;
+ if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">O backup inclui todas as histórias e imagens. Salve o arquivo fora do app, como em Downloads ou no Drive: desinstalar o app apaga os dados internos.</p><div class="row"><button class="on" data-act="exportfile">Salvar backup em arquivo</button><button data-act="export">Copiar como texto</button></div><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><div class="row"><label class="file">Escolher arquivo de backup<input type="file" id="infile"></label></div><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Importar backup</button></div><p id="imsg" class="mut"></p>`;
  if(tab==='Fichas'){const f=(o,k,l,i,w)=>`<label for="${w}${i}${k}">${l}</label><input id="${w}${i}${k}" data-w="${w}" data-i="${i}" data-k="${k}" value="${h(o[k])}">`;
   const part={'Personagens':()=>people(f),'Ataques':()=>'<h2>Regras de ataque</h2>'+D.rules.map((r,i)=>`<div class="card">${f(r,'term','Ataque ou poder',i,'rules')}${f(r,'level','Nível mínimo (vazio = livre)',i,'rules')}${f(r,'cost','Custo de energia',i,'rules')}<div class="row"><button data-del="rules" data-i="${i}">Excluir regra</button></div></div>`).join('')+'<button data-act="addr">Adicionar ataque</button>','Itens':()=>'<h2>Lista de itens</h2>'+D.items.map((x,i)=>`<div class="card">${f(x,'name','Item',i,'items')}${sel(x,'func','Função',i,[['','Nenhuma'],['cura','Cura (vida)'],['atk','Boost de ataque'],['def','Boost de defesa'],['spd','Boost de velocidade'],['energia','Boost de energia']])}${f(x,'points','Pontos da função',i,'items')}${sel(x,'consume','Gasta uma unidade ao usar?',i,[['','Não (equipamento)'],['sim','Sim (consumível)']])}${f(x,'level','Nível mínimo para usar (vazio = livre)',i,'items')}<div class="row"><button data-del="items" data-i="${i}">Excluir item</button></div></div>`).join('')+'<button data-act="addi">Adicionar item</button>','Grupos':()=>'<h2>Quem não pode atacar quem</h2><p class="mut">A proibição vale em um sentido. Se for mútua, cadastre também o inverso.</p>'+D.bans.map((x,i)=>`<div class="card">${f(x,'from','Este grupo',i,'bans')}${f(x,'to','não pode atacar este grupo',i,'bans')}<div class="row"><button data-del="bans" data-i="${i}">Excluir proibição</button></div></div>`).join('')+'<button data-act="addb">Adicionar proibição</button>','Sinônimos':()=>'<h2>Sinônimos</h2><p class="mut">Vale para palavras bloqueadas, ataques e itens. Inclua conjugações.</p>'+D.syn.map((x,i)=>`<div class="card">${f(x,'word','Palavra ou nome cadastrado',i,'syn')}${f(x,'alts','Variações (separe por vírgula)',i,'syn')}${sug&&sug.i===i?sugPanel():''}<div class="row"><button data-act="sug" data-i="${i}">Sugerir variações</button><button data-del="syn" data-i="${i}">Excluir</button></div></div>`).join('')+'<button data-act="adds">Adicionar sinônimo</button>'};
   v.innerHTML=`<div class="row sub">${Object.keys(part).map(n=>`<button class="${n===sec?'on':''}" data-sec="${n}">${n}</button>`).join('')}</div>`+'<div id="secbody">'+part[sec]()+'</div>'}
@@ -295,7 +326,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data
  else if(['less','more','pick'].includes(d.act)){const x=$('#pq');x.value=d.act==='pick'?d.n:Math.min(999,Math.max(1,(+x.value||1)+(d.act==='more'?1:-1)));return}
  else if(d.act==='qtyno'){$('#pop').hidden=true;return}
  else if(d.act==='qtyok'){const p=$('#pop'),c=D.chars[p.dataset.i];c.qty={...c.qty,[p.dataset.id]:String(Math.min(999,Math.max(1,Math.floor(+$('#pq').value||1))))};p.hidden=true;save()}
- else if(d.tab){openStory=null;if(d.tab!=='Fichas')openChar=null;sug=null;tab=d.tab;note='';clear()}
+ else if(d.tab){picked=null;openStory=null;if(d.tab!=='Fichas')openChar=null;sug=null;tab=d.tab;note='';clear()}
  else if(d.new){startMark(d.new,range());return}
  else if(d.quick){const [x,y]=d.quick.split(',').map(Number);startMark('attack',{s:x,e:y});return}
  else if(d.act==='legend'){$('#tx')?.blur();legend();return}
@@ -306,11 +337,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data
  else if(d.act==='delcap'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para excluir';return}D.chapters.splice(D.cur,1);D.cur=Math.max(0,D.cur-1);caret=[0,0];save()}
  else if(['fixed','ignore','reopen'].includes(d.act)){const x=rev.r.alerts[d.n],done=D.chapters[D.cur].done;if(d.act==='reopen')delete done[x.key];else done[x.key]=d.act;save(true)}
  else if(d.act==='export'){const x=$('#out');x.value=JSON.stringify(L);x.select();const fb=()=>$('#msg').textContent='Copie o texto selecionado.';try{navigator.clipboard.writeText(x.value).then(()=>$('#msg').textContent='Backup copiado.',fb)}catch(e){fb()}return}
+ else if(d.act==='exportfile'){window.flushNow();const name=`canone-backup-${new Date().toLocaleDateString('sv')}.json`,text=JSON.stringify(L);
+  if(N){N.exportBackup(name,text);return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('#msg').textContent='Se nenhum arquivo foi baixado, use Copiar como texto.';return}
  else if(d.act==='import'){let n,all;const ok=d=>d&&Array.isArray(d.chars)&&Array.isArray(d.rules)&&(Array.isArray(d.chapters)?d.chapters.length&&d.chapters.every(c=>typeof c.text==='string'&&Array.isArray(c.marks)):typeof d.text==='string');
-  try{n=JSON.parse($('#in').value);all=Array.isArray(n.list);if(all){if(!n.list.length||!n.list.every(x=>ok(x.D)))throw 0;n.list=n.list.map(x=>({id:uid(),title:String(x.title||''),img:safeImg(x.img),D:prepare(x.D)}))}else{if(!ok(n))throw 0;prepare(n)}}catch(e){$('#imsg').textContent='Esse texto não é um backup completo.';return}
+  try{n=JSON.parse(picked??$('#in').value);all=Array.isArray(n.list);if(all){if(!n.list.length||!n.list.every(x=>ok(x.D)))throw 0;n.list=n.list.map(x=>({id:uid(),title:String(x.title||''),img:safeImg(x.img),D:prepare(x.D)}))}else{if(!ok(n))throw 0;prepare(n)}}catch(e){$('#imsg').textContent='Esse texto não é um backup completo.';return}
   if(!t.dataset.ok){t.dataset.ok=1;t.textContent=all?'Toque de novo para substituir todas as histórias':'Toque de novo para adicionar como nova história';return}
   if(all){L={cur:Math.min(Math.max(+n.cur||0,0),n.list.length-1),list:n.list};switchStory(L.cur)}else{L.list.push(story_('História importada',n));switchStory(L.list.length-1)}
-  tab='Escrever';note='Backup importado.'}
+  picked=null;tab='Escrever';note='Backup importado.'}
  else if(d.type){const v=$('#val').value,w=$('#who').value;type=d.type;sheet();$('#who').value=w;if(type==='attack'){$('#val').innerHTML=options(w,D.rules.find(r=>r.term===v||r.id===v)?.id);if(!$('#val').value)suggest();live()}else $('#val').value=D.rules.find(r=>r.id===v)?.term||v;return}
  else if(d.del){sug=null;if(d.del==='items'){const x=D.items[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.item===x.id){m.value=x.name;m.item=''}for(const c of D.chars)c.has=c.has.filter(y=>y!==x.id)}if(d.del==='rules'){const r=D.rules[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.rule===r.id){m.value=r.term;delete m.rule}for(const c of D.chars)c.known=c.known.filter(x=>x!==r.id)}D[d.del].splice(+d.i,1);if(d.del==='chars')openChar=null;if(d.del==='chars')for(const k of D.chapters)k.marks=k.marks.filter(m=>D.chars.some(c=>c.id===m.char));save()}
  else if(d.act==='mark'){const rid=type==='attack'?$('#val').value:'',v=rid?D.rules.find(r=>r.id===rid).term:$('#val').value.trim(),num=['spend','gain','damage'].includes(type);if(!$('#who').value){$('#err').textContent='Cadastre um personagem em Fichas.';return}if(!v||(num&&!(+v>0))){$('#err').textContent=num?'Informe um número maior que zero.':'Preencha o nome.';return}
@@ -346,13 +379,18 @@ function loadImage(input){const file=input.files[0],kind=input.dataset.img,targe
   const old=target.img;target.img=c.toDataURL('image/jpeg',.82);if(!save(true)){target.img=old;save(true);render();fail('Sem espaço para salvar esta imagem.');return}render()};
  im.onerror=()=>{URL.revokeObjectURL(url);fail('Não consegui abrir essa imagem. Tente um JPG ou PNG.')};im.src=url}
 document.addEventListener('change',e=>{if(e.target.dataset.img)loadImage(e.target)});
+window.exportDone=ok=>{const x=$('#msg');if(x)x.textContent=ok?'Backup salvo no arquivo.':'O backup não foi salvo.'};
+document.addEventListener('change',e=>{if(e.target.id!=='infile'||!e.target.files[0])return;const f=e.target.files[0],say=m=>{const x=$('#imsg');if(x)x.textContent=m};
+ f.text().then(t=>{picked=t;const b=$('[data-act=import]');delete b.dataset.ok;b.textContent='Importar backup';$('#in').value='';say(`Arquivo ${f.name} lido. Toque em Importar backup.`)},()=>say('Não consegui ler o arquivo.'))});
+document.addEventListener('input',e=>{if(e.target.id==='in')picked=null});
 document.addEventListener('selectionchange',()=>{const x=$('#tx');if(x&&document.activeElement===x)caret=[x.selectionStart,x.selectionEnd]});
 function typed(x){const ch=D.chapters[D.cur],old=ch.text,now=x.value,at=x.selectionEnd,m=remap(old,now,ch.marks,at),f=remap(old,now,ch.flash,at);
- ch.text=now;ch.marks=m.kept;ch.flash=f.kept;const was=reviewed();caret=[x.selectionStart,at];if(m.lost||f.lost)say(`${m.lost+f.lost} marcação(ões) removida(s) junto com o texto.`);save();paint();if(was)under()}
-document.addEventListener('input',e=>{if(e.target.id==='stitle'){L.list[e.target.dataset.i].title=e.target.value;if(+e.target.dataset.i===L.cur)$('#now').textContent=e.target.value;save(true);return}if(e.target.id==='tx'){typed(e.target);return}if(e.target.id==='title'){D.chapters[D.cur].title=e.target.value;$('#cap').options[D.cur].textContent=`${D.cur+1}. ${e.target.value}`;save();return}
+ ch.text=now;ch.marks=m.kept;ch.flash=f.kept;const was=reviewed();caret=[x.selectionStart,at];if(m.lost||f.lost)say(`${m.lost+f.lost} marcação(ões) removida(s) junto com o texto.`);save(false,true);paint();if(was)under()}
+document.addEventListener('input',e=>{if(e.target.id==='stitle'){L.list[e.target.dataset.i].title=e.target.value;if(+e.target.dataset.i===L.cur)$('#now').textContent=e.target.value;save(true,true);return}if(e.target.id==='tx'){typed(e.target);return}if(e.target.id==='title'){D.chapters[D.cur].title=e.target.value;$('#cap').options[D.cur].textContent=`${D.cur+1}. ${e.target.value}`;save(false,true);return}
  const d=e.target.dataset;
- if(d.w){D[d.w][d.i][d.k]=e.target.value;if((d.w==='rules'&&d.k==='term')||(d.w==='items'&&d.k==='name'))document.querySelectorAll(`[data-rn="${D[d.w][d.i].id}"]`).forEach(x=>x.textContent=e.target.value||'(sem nome)');save()}});
+ if(d.w){D[d.w][d.i][d.k]=e.target.value;if((d.w==='rules'&&d.k==='term')||(d.w==='items'&&d.k==='name'))document.querySelectorAll(`[data-rn="${D[d.w][d.i].id}"]`).forEach(x=>x.textContent=e.target.value||'(sem nome)');save(false,true)}});
 const vv=window.visualViewport;if(vv){const fix=()=>$('#bar').style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px';vv.addEventListener('resize',fix);vv.addEventListener('scroll',fix)}
 window.addEventListener('resize',paint);
+if(broken.length){const x=$('#broken');x.hidden=false;x.textContent=`Não consegui ler ${broken.length} arquivo(s) salvo(s): ${broken.join(', ')}. Eles não foram apagados. Se faltar algo, importe um backup.`}
 render();
 </script>

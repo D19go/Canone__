@@ -64,3 +64,16 @@ has('erguer','ergo','ergueu');has('fugir','fujo','foge','fugiu');has('proteger',
 ['ir','fazer','dizer','pedir','bola de fogo','tocha','passear'].forEach(v=>a.deepStrictEqual(conjugate(v),[],v));
 a.deepStrictEqual(suggestions('correu').base,'correr');a(suggestions('Pular').syns.includes('saltar'));console.log('conjugações ok')
 a(conjugate('agredir').includes('agride'));a.deepStrictEqual(conjugate('sumir'),[]);console.log('irregulares ok')
+
+{const assert=require('assert'),L_=require('../src/logic.js');
+const mem=()=>{const f=new Map();return{f,fail:false,list:()=>[...f.keys()],read:n=>f.get(n),write(n,t){if(this.fail)return false;f.set(n,t);return true},remove:n=>f.delete(n)}};
+const st=(id,img)=>({id,title:'T'+id,img,D:{chars:[{id:'c',img}],rules:[]}}),s=mem(),lib={cur:1,list:[st('a','data:A'),st('b','data:A')]},cache=new Map();
+assert(L_.sync(s,lib,cache));assert.equal(s.f.size,4);assert(!s.f.get('story-a.json').includes('data:A'));
+let r=L_.unpack(s);assert.deepStrictEqual(r.L,lib);assert.deepStrictEqual(r.broken,[]);
+let n=0;const w=s.write;s.write=function(a,b){n++;return w.call(this,a,b)};L_.sync(s,lib,cache);assert.equal(n,0);lib.list[0].title='novo';L_.sync(s,lib,cache);assert.equal(n,1);
+s.fail=true;const gone=lib.list.pop();lib.cur=0;assert(!L_.sync(s,lib,cache));assert(s.f.has('story-b.json'));s.fail=false;assert(L_.sync(s,lib,cache));assert(!s.f.has('story-b.json'));
+lib.list.push(gone);L_.sync(s,lib,cache);s.f.set('story-a.json','{quebrado');r=L_.unpack(s);assert.equal(r.L.list.length,1);assert(r.broken.includes('story-a.json'));
+r.L.cur=0;L_.sync(s,r.L,r.cache);assert.equal(s.f.get('story-a.json'),'{quebrado');
+r=L_.unpack(s);L_.sync(s,r.L,r.cache);assert.equal(s.f.get('story-a.json'),'{quebrado');
+s.f.delete('library.json');r=L_.unpack(s);assert.equal(r.L.list.length,1);
+assert.equal(L_.unpack(mem()).L,null);console.log('arquivos ok')}

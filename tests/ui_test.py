@@ -109,3 +109,24 @@ with sync_playwright() as p:
     # falha ao salvar é avisada
     tab(g,'Escrever');g.evaluate("Storage.prototype.setItem=()=>{throw new Error('cheio')};0");g.fill('#tx','x');assert g.is_visible('#full')
     assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('grade, imagens e histórias ok');b.close()
+
+# app Android simulado: a ponte de arquivos fica em um dicionário que sobrevive à recarga
+FAKE="""(()=>{const K='fake';const all=()=>JSON.parse(sessionStorage.getItem(K)||'{}'),put=f=>sessionStorage.setItem(K,JSON.stringify(f));
+window.CanoneFiles={list:()=>JSON.stringify(Object.keys(all())),read:n=>all()[n]??null,write:(n,t)=>{const f=all();f[n]=t;put(f);return true},remove:n=>{const f=all();delete f[n];put(f)},exportBackup:(n,t)=>{window.exported=[n,t];exportDone(true)}}})()"""
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800},accept_downloads=True);err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);g.evaluate("localStorage.clear();localStorage.setItem('canone',JSON.stringify({text:'vindo do navegador',marks:[],chars:[],rules:[],bans:[]}))")
+    g.add_init_script(FAKE);g.reload();assert g.input_value('#tx')=='vindo do navegador'
+    files=lambda:g.evaluate("JSON.parse(sessionStorage.getItem('fake'))")
+    assert 'library.json' in files()
+    g.evaluate("localStorage.clear();0");g.fill('#tx','gravado em arquivo');g.wait_for_timeout(700);assert any('gravado em arquivo' in v for v in files().values())
+    g.fill('#tx','antes de fechar');g.reload();assert g.input_value('#tx')=='antes de fechar'
+    assert g.evaluate("localStorage.getItem('canone-lib')") is None
+    g.click('nav [data-tab="Backup"]');g.click('[data-act=exportfile]');name,text=g.evaluate('window.exported');assert name.endswith('.json') and 'antes de fechar' in text and 'salvo' in g.inner_text('#msg')
+    g.set_input_files('#infile',{'name':'b.json','mimeType':'application/json','buffer':text.replace('antes de fechar','do arquivo').encode()});g.wait_for_function("document.querySelector('#imsg').textContent.includes('lido')")
+    g.click('[data-act=import]');g.click('[data-act=import]');assert g.input_value('#tx')=='do arquivo' and len([n for n in files() if n.startswith('story-')])==1
+    assert not err,err;print('arquivos na interface ok');b.close()
+    # navegador comum: backup baixado como arquivo
+    b=p.chromium.launch();g=b.new_page(accept_downloads=True);g.goto(URL);g.click('nav [data-tab="Backup"]')
+    with g.expect_download() as d: g.click('[data-act=exportfile]')
+    assert d.value.suggested_filename.startswith('canone-backup-');print('download ok');b.close()

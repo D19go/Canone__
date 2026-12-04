@@ -12,6 +12,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
       - run: node tests/logic.test.js
+      - run: javac -d /tmp/jt android/app/src/main/java/br/diogo/canonevivo/FileStore.java tests/FileStoreTest.java && java -cp /tmp/jt FileStoreTest
       - run: python3 build.py
       - run: gradle -p android assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4

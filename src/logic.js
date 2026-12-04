@@ -131,4 +131,24 @@ function conjugate(verb){const v=(verb||'').trim().toLowerCase();if(IRREG[v])ret
 const SYN={correr:['disparar','fugir','galopar'],pular:['saltar'],saltar:['pular'],andar:['caminhar','marchar'],caminhar:['andar','marchar'],atacar:['golpear','investir','agredir'],lutar:['combater','batalhar','duelar'],lançar:['arremessar','atirar','disparar'],pegar:['agarrar','apanhar','segurar'],levantar:['erguer'],escalar:['subir','trepar'],voar:['planar','flutuar'],nadar:['mergulhar'],gritar:['berrar','urrar'],falar:['conversar','sussurrar','gritar'],usar:['utilizar','empregar'],carregar:['levar','arrastar'],curar:['sarar','cicatrizar'],olhar:['observar','enxergar','espiar'],fugir:['escapar','correr']};
 // aceita o verbo ou uma conjugação dele como ponto de partida
 function suggestions(word){const w=norm((word||'').trim()),base=Object.keys(SYN).find(k=>norm(k)===w||conjugate(k).some(x=>norm(x)===w));return{base:base||(word||'').trim().toLowerCase(),syns:SYN[base]||[]}}
-if(typeof module!=='undefined')module.exports={bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack,story,newChapter,terms,conjugate,suggestions};
+// armazenamento em arquivos: um por história e um por imagem
+const imgNames=new Map();
+function imgName(u){let n=imgNames.get(u);if(n)return n;let a=2166136261,b=5381;for(let i=0;i<u.length;i++){const c=u.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}
+ n=`img-${(a>>>0).toString(16)}-${(b>>>0).toString(16)}-${u.length}.img`;imgNames.set(u,n);return n}
+// a ordem das chaves é a ordem de gravação: imagens, histórias e por último o índice
+function pack(L){const imgs={},stories={},ref=u=>{if(!u)return'';const n=imgName(u);imgs[n]=u;return n};
+ for(const x of L.list)stories[`story-${x.id}.json`]=JSON.stringify({id:x.id,title:x.title,img:ref(x.img),D:{...x.D,chars:x.D.chars.map(c=>({...c,img:ref(c.img)}))}});
+ return{...imgs,...stories,'library.json':JSON.stringify({v:1,cur:L.cur,order:L.list.map(x=>x.id)})}}
+// store: {list(), read(nome)}. Arquivo com defeito vai para broken e nunca é apagado.
+function unpack(store){const names=store.list(),cache=new Map(),broken=[],found=names.filter(n=>/^story-[\w-]+\.json$/.test(n));
+ const get=n=>{if(!names.includes(n))return null;try{const t=store.read(n);if(typeof t==='string'){cache.set(n,t);return t}}catch(e){}return null};
+ let meta=null;if(names.includes('library.json')){try{meta=JSON.parse(get('library.json'));if(!Array.isArray(meta.order))meta=null}catch(e){meta=null}if(!meta)broken.push('library.json')}
+ const order=meta?meta.order.map(i=>`story-${i}.json`):found,list=[];
+ const img=n=>{if(!n)return'';const t=get(n);if(t==null){broken.push(n);return''}return t};
+ for(const n of order){try{const x=JSON.parse(get(n));if(!Array.isArray(x.D.chars)||!Array.isArray(x.D.rules))throw 0;x.img=img(x.img);for(const c of x.D.chars)c.img=img(c.img);list.push(x)}catch(e){broken.push(n)}}
+ for(const n of broken)cache.delete(n);
+ return{L:list.length?{cur:meta?meta.cur:0,list}:null,cache,broken}}
+// grava só o que mudou; apaga sobras apenas depois que tudo foi gravado
+function sync(store,L,cache){const files=pack(L);for(const[n,t]of Object.entries(files)){if(cache.get(n)===t)continue;if(!store.write(n,t))return false;cache.set(n,t)}
+ for(const n of[...cache.keys()])if(!(n in files)){store.remove(n);cache.delete(n)}return true}
+if(typeof module!=='undefined')module.exports={pack,unpack,sync,bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack,story,newChapter,terms,conjugate,suggestions};
