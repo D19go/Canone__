@@ -51,3 +51,11 @@ with sync_playwright() as p:
     # dados da versão anterior viram capítulo 1
     g.evaluate("localStorage.setItem('canone',JSON.stringify({text:'texto antigo',marks:[],chars:[],rules:[],bans:[]}))");g.reload();assert g.input_value('#tx')=='texto antigo'
     assert not err,err;print('interface ok');b.close()
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);tab(g,'Fichas');g.click('[data-act=adds]');g.fill('#syn0word','correr');g.click('[data-act=sug]')
+    assert g.input_value('#syn0alts')=='' and not g.is_checked('#sug [data-syn][value=disparar]')
+    g.uncheck('#sug [data-form][value=corro]');g.check('#sug [data-syn][value=disparar]');assert not g.is_checked('#sug [data-form][value=corro]')
+    g.uncheck('#sug [data-form][value=disparo]');g.click('[data-act=sugadd]');v=g.input_value('#syn0alts').split(', ')
+    assert 'correu' in v and 'disparou' in v and 'corro' not in v and 'disparo' not in v and 'fugir' not in v and 'correr' not in v,v
+    assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('sugestões na interface ok');b.close()

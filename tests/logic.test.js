@@ -57,3 +57,10 @@ let T=story(S,1);a.strictEqual(T.chars[0].energy,20);a(T.r.alerts.some(q=>q.leve
 c2.flash=[{s:0,e:18}];T=story(S,1);a.strictEqual(T.r.alerts.length,0);a.strictEqual(T.r.state[0].en,20);
 S.chapters[0].marks=[];c2.flash=[];a(!story(S,1).r.alerts.some(q=>/energia suficiente/.test(q.msg)));
 a.strictEqual(JSON.parse(JSON.stringify(S)).chapters.length,2);console.log('capítulos, sinônimos e edição ok')
+const {conjugate,suggestions}=require('../src/logic');
+const has=(v,...f)=>f.forEach(x=>a(conjugate(v).includes(x),v+' '+x));
+has('correr','corre','correu','correndo','correram');has('pular','pulou','pulando');has('atacar','ataquei','atacou');has('pegar','peguei');has('lançar','lancei','lançou');
+has('erguer','ergo','ergueu');has('fugir','fujo','foge','fugiu');has('proteger','protejo');has('descer','desço');
+['ir','fazer','dizer','pedir','bola de fogo','tocha','passear'].forEach(v=>a.deepStrictEqual(conjugate(v),[],v));
+a.deepStrictEqual(suggestions('correu').base,'correr');a(suggestions('Pular').syns.includes('saltar'));console.log('conjugações ok')
+a(conjugate('agredir').includes('agride'));a.deepStrictEqual(conjugate('sumir'),[]);console.log('irregulares ok')

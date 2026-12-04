@@ -113,4 +113,22 @@ function carry(state){return state.map(s=>{const t=k=>s[k]-(s.temp[k]||0),has=k=
  return{...s.c,energy:s.en,hp:has('hp')||s.hp?s.hp:'',atk:t('atk'),def:t('def'),spd:t('spd'),items:s.items.join(','),boosted:s.boosted,injury:'',block:'',injuries:s.inj.map(i=>({name:i.name,block:i.block}))}})}
 function story(D,idx=D.cur){let chars=resolve(D).chars;for(let i=0;i<idx;i++)chars=carry(runChapter(D,D.chapters[i],chars).state);
  return{chars,r:runChapter(D,D.chapters[idx],chars)}}
-if(typeof module!=='undefined')module.exports={bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack,story,newChapter,terms};
+// conjugações de verbos regulares (3ª pessoa e as formas de "eu" mais comuns) e alguns irregulares
+const IRREG={agredir:'agrido,agride,agridem,agredi,agrediu,agrediram,agredia,agrediam,agredindo,agredido,agredirá',fugir:'fujo,foge,fogem,fugi,fugiu,fugiram,fugia,fugiam,fugindo,fugido,fugirá',subir:'subo,sobe,sobem,subi,subiu,subiram,subia,subiam,subindo,subido,subirá',
+ cair:'caio,cai,caem,caí,caiu,caíram,caía,caíam,caindo,caído,cairá',sair:'saio,sai,saem,saí,saiu,saíram,saía,saíam,saindo,saído,sairá',
+ erguer:'ergo,ergue,erguem,ergui,ergueu,ergueram,erguia,erguiam,erguendo,erguido,erguerá',investir:'invisto,investe,investem,investi,investiu,investiram,investia,investiam,investindo,investido,investirá'};
+const NOAUTO=['ir','sumir','cobrir','descobrir','engolir','polir','tossir','sacudir','progredir','prevenir','conseguir','preferir','divertir','despir','conferir','valer','caber','prover','ser','ter','ver','vir','dar','por','pôr','estar','fazer','dizer','trazer','poder','saber','querer','haver','ler','crer','rir','pedir','medir','ouvir','dormir','seguir','sentir','vestir','mentir','servir','ferir','repetir','perder','odiar','passear','recear'];
+function conjugate(verb){const v=(verb||'').trim().toLowerCase();if(IRREG[v])return IRREG[v].split(',');
+ if(!/^\p{L}{2,}[aei]r$/u.test(v)||NOAUTO.includes(v)||/(air|uir|ear|iar)$/.test(v))return[];
+ const r=v.slice(0,-2),k=v.slice(-2);let soft=r,hard=r;
+ if(k==='ar'){if(r.endsWith('c'))soft=r.slice(0,-1)+'qu';else if(r.endsWith('g'))soft=r+'u';else if(r.endsWith('ç'))soft=r.slice(0,-1)+'c'}
+ else{if(/gu$/.test(r))hard=r.slice(0,-1);else if(r.endsWith('g'))hard=r.slice(0,-1)+'j';else if(r.endsWith('c'))hard=r.slice(0,-1)+'ç'}
+ const f=k==='ar'?[r+'o',r+'a',r+'am',soft+'ei',r+'ou',r+'aram',r+'ava',r+'avam',r+'ando',r+'ado',r+'ará']
+  :k==='er'?[hard+'o',r+'e',r+'em',r+'i',r+'eu',r+'eram',r+'ia',r+'iam',r+'endo',r+'ido',r+'erá']
+  :[hard+'o',r+'e',r+'em',r+'i',r+'iu',r+'iram',r+'ia',r+'iam',r+'indo',r+'ido',r+'irá'];
+ return[...new Set(f)]}
+// lista pequena, escrita para ações comuns de histórias; não é um dicionário
+const SYN={correr:['disparar','fugir','galopar'],pular:['saltar'],saltar:['pular'],andar:['caminhar','marchar'],caminhar:['andar','marchar'],atacar:['golpear','investir','agredir'],lutar:['combater','batalhar','duelar'],lançar:['arremessar','atirar','disparar'],pegar:['agarrar','apanhar','segurar'],levantar:['erguer'],escalar:['subir','trepar'],voar:['planar','flutuar'],nadar:['mergulhar'],gritar:['berrar','urrar'],falar:['conversar','sussurrar','gritar'],usar:['utilizar','empregar'],carregar:['levar','arrastar'],curar:['sarar','cicatrizar'],olhar:['observar','enxergar','espiar'],fugir:['escapar','correr']};
+// aceita o verbo ou uma conjugação dele como ponto de partida
+function suggestions(word){const w=norm((word||'').trim()),base=Object.keys(SYN).find(k=>norm(k)===w||conjugate(k).some(x=>norm(x)===w));return{base:base||(word||'').trim().toLowerCase(),syns:SYN[base]||[]}}
+if(typeof module!=='undefined')module.exports={bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack,story,newChapter,terms,conjugate,suggestions};
