@@ -20,6 +20,12 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 .sw{color:var(--ink);border:0;padding:8px 10px}.sw.on{outline:3px solid var(--fg);color:var(--ink);font-weight:700}
 .chk{display:flex;gap:8px;align-items:center;color:var(--fg);font-size:1rem}.chk input{width:20px;height:20px}
 .atk{text-decoration:underline wavy var(--ac);text-underline-offset:4px}.itm{border-bottom:2px solid var(--ac)}.bad{outline:2px solid #d6453d}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin:10px 0}.cell{min-width:0;display:flex;flex-direction:column;gap:4px}
+.tile{display:flex;flex-direction:column;gap:6px;padding:6px;min-width:0;align-items:stretch;text-align:center}.tile.cur{border:2px solid var(--ac)}.tile>span:last-child{overflow-wrap:anywhere;font-size:.9rem;line-height:1.25}
+.tile img,.tile .ph,.up>img,.up>.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:2rem;color:var(--mut)}
+.up>img,.up>.ph{width:140px;height:140px;margin:0 auto}.up .row{justify-content:center}
+.file{position:relative;display:inline-block;margin:0;font-size:1rem;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 14px}.file input{position:absolute;inset:0;opacity:0;padding:0}.file:focus-within{outline:2px solid var(--ac)}
+.edit{font-size:.8rem;padding:4px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}header>div{min-width:0;overflow-wrap:anywhere}#lib{flex:none}
 .erro{border-color:#d6453d;border-width:2px}.warn{border-color:var(--warn);border-width:2px}.warn b{color:var(--warn)}
 #ed{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px}
 #back,#tx{font:18px/1.9 Georgia,serif;padding:10px;margin:0;white-space:pre-wrap;overflow-wrap:break-word;letter-spacing:normal;box-sizing:border-box;width:100%}
@@ -36,7 +42,8 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 </style>
 <main>
-<h1>Cânone Vivo</h1><small>Protótipo com história de exemplo. Os dados ficam só neste aparelho; faça backup.</small>
+<header><div><h1>Cânone Vivo</h1><small id="now"></small></div><button data-tab="Histórias" id="lib">▦ Histórias</button></header>
+<p id="full" class="card erro" role="alert" hidden>Não foi possível salvar: o armazenamento do aparelho para o app pode estar cheio. Copie o backup antes de fechar e remova imagens ou histórias.</p>
 <nav id="nav"></nav><div id="view"></div>
 </main><div id="pop" hidden></div><div id="bar" hidden></div><div id="sheet" hidden></div>
 <script>
@@ -179,11 +186,21 @@ function demo(){const text='Kael entrou na caverna e pegou uma tocha.\nUm lobo s
  const mk=(q,type,value)=>({s:text.indexOf(q),e:text.indexOf(q)+q.length,type,value,char:'c1'});
  return{text,chars:[{id:'c1',name:'Kael',alias:'',level:'3',group:'Aventureiros',hp:'80',hpmax:'100',atk:'10',def:'8',spd:'6',energy:'70',max:'100',attacks:'bola de fogo',items:'espada, corda',injury:'perna quebrada',block:'correr, pular, saltar'},{id:'c2',name:'Lobo',alias:'',level:'2',group:'Feras',hp:'60',hpmax:'60',atk:'12',def:'5',spd:'14',energy:'50',max:'50',attacks:'mordida',items:'',injury:'',block:''}],rules:[{term:'bola de fogo',level:'5',cost:'40'},{term:'mordida',level:'1',cost:'5'}],bans:[{from:'Aventureiros',to:'Guardiões'}],
  marks:[mk('pegou uma tocha','add','tocha'),{...mk('lançou uma bola de fogo','attack','bola de fogo'),target:'c2'},mk('A espada caiu no rio','remove','espada'),mk('lançou outra bola de fogo','attack','bola de fogo')]}}
-let D;try{D=JSON.parse(localStorage.getItem('canone'))}catch(e){}D=D&&D.chars?D:demo();
-D.bans=D.bans||[];migrate(D);
-let rev=null,dirty=false,sec='Personagens';
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const uid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const blank=()=>migrate({text:'',chars:[],rules:[],bans:[],marks:[]});
+const story_=(title,data)=>({id:uid(),title,img:'',D:data});
+const safeImg=x=>typeof x==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x)?x:'';
+function prepare(d){d.bans=d.bans||[];migrate(d);for(const c of d.chars)c.img=safeImg(c.img);return d}
+let L=read('canone-lib');
+if(!L||!Array.isArray(L.list)||!L.list.length){const old=read('canone');L={cur:0,list:[story_(old&&old.chars?'Minha história':'Exemplo',old&&old.chars?old:demo())]}}
+for(const x of L.list){prepare(x.D);x.img=safeImg(x.img)}
+L.cur=Math.min(Math.max(L.cur||0,0),L.list.length-1);
+let D=L.list[L.cur].D,rev=null,dirty=false,sec='Personagens',openChar=null,openStory=null,failed=false;
 // keep: gravação que não muda o resultado da revisão
-const save=keep=>{if(keep!==true)dirty=true;try{localStorage.setItem('canone',JSON.stringify(D))}catch(e){}};
+const save=keep=>{if(keep!==true)dirty=true;L.list[L.cur].D=D;try{localStorage.setItem('canone-lib',JSON.stringify(L));localStorage.removeItem('canone');failed=false}catch(e){failed=true}
+ const w=document.getElementById('full');if(w)w.hidden=!failed;return!failed};
+function switchStory(i){L.cur=i;D=L.list[i].D;rev=null;dirty=false;openChar=null;openStory=null;sec='Personagens';caret=[0,0];save(true)}
 let tab='Escrever',a=null,b=null,type='spend',editing=null,note='';
 const $=s=>document.querySelector(s),h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let sug=null;
@@ -196,14 +213,22 @@ function sugPanel(){const x=D.syn[sug.i],{base,syns}=suggestions(x.word),have=ne
  const box=(w,on,attr)=>`<label class="chk"><input type="checkbox" ${attr} value="${h(w)}" ${on?'checked':''}><span>${h(w)}</span></label>`;
  const groups=words.map(w=>{const forms=[w,...conjugate(w)].filter(y=>!have.has(norm(y)));return`<h2>${h(w)}</h2>`+(conjugate(w).length?'':'<p class="mut">Sem conjugação automática para esta palavra. Escreva as formas à mão.</p>')+(forms.length?`<div class="row">${forms.map(y=>box(y,!sug.off.has(y),'data-form')).join('')}</div>`:'<p class="mut">Tudo já está na lista.</p>')}).join('');
  return`<div id="sug"><h2>Sinônimos sugeridos</h2>${syns.length?`<p class="mut">Marque só os que servem para a sua história.</p><div class="row">${syns.map(s=>box(s,sug.picked.includes(s),'data-syn')).join('')}</div>`:'<p class="mut">Não tenho sinônimos para esta palavra.</p>'}${groups}<div class="row"><button class="on" data-act="sugadd">Adicionar marcados</button><button data-act="sugclose">Fechar</button></div></div>`}
-function render(){$('#nav').innerHTML=['Escrever','Fichas','Relatório','Backup'].map(n=>`<button class="${n===tab?'on':''}" data-tab="${n}">${n}</button>`).join('');
+const pic=(img,name)=>img?`<img src="${img}" alt="">`:`<span class="ph" aria-hidden="true">${h((name||'?').trim().charAt(0).toUpperCase()||'?')}</span>`;
+const upload=(kind,i,img)=>`<div class="up">${pic(img,'+')}<div class="row"><label class="file">${img?'Trocar imagem':'Adicionar imagem'}<input type="file" accept="image/*" data-img="${kind}" data-i="${i}"></label>${img?`<button data-act="noimg" data-kind="${kind}" data-i="${i}">Remover imagem</button>`:''}</div><p class="mut" id="imgmsg" aria-live="polite"></p></div>`;
+function library(){if(openStory!=null){const x=L.list[openStory];return`<button data-act="libback">‹ Todas as histórias</button><div class="card">${upload('story',openStory,x.img)}<label for="stitle">Título da história</label><input id="stitle" data-i="${openStory}" value="${h(x.title)}"><div class="row"><button class="on" data-act="open" data-i="${openStory}">Abrir para escrever</button>${L.list.length>1?`<button data-act="delstory" data-i="${openStory}">Excluir história</button>`:''}</div></div>`}
+ return'<h2>Minhas histórias</h2><div class="grid">'+L.list.map((x,i)=>`<div class="cell"><button class="tile ${i===L.cur?'cur':''}" data-act="open" data-i="${i}">${pic(x.img,x.title)}<span>${h(x.title||'(sem título)')}</span></button><button class="edit" data-act="editstory" data-i="${i}" aria-label="Editar título e imagem de ${h(x.title)}">✎ Editar</button></div>`).join('')+'<div class="cell"><button class="tile" data-act="newstory"><span class="ph">+</span><span>Nova história</span></button></div></div>'}
+function people(f){const c=D.chars[openChar];
+ if(!c)return'<h2>Personagens</h2><div class="grid">'+D.chars.map((c,i)=>`<div class="cell"><button class="tile" data-act="openc" data-i="${i}">${pic(c.img,c.name)}<span>${h(c.name||'(sem nome)')}</span></button></div>`).join('')+'<div class="cell"><button class="tile" data-act="addc"><span class="ph">+</span><span>Adicionar</span></button></div></div>';
+ const i=openChar;return'<button data-act="charback">‹ Todos os personagens</button><p class="mut">Os valores são o estado no início da história.</p>'+`<div class="card">${upload('char',i,c.img)}${f(c,'name','Nome',i,'chars')}${f(c,'alias','Apelidos (separe por vírgula)',i,'chars')}${f(c,'level','Nível',i,'chars')}${f(c,'group','Grupo',i,'chars')}${f(c,'hp','Vida inicial',i,'chars')}${f(c,'hpmax','Vida máxima',i,'chars')}${f(c,'atk','Ataque (atk)',i,'chars')}${f(c,'def','Defesa (def)',i,'chars')}${f(c,'spd','Velocidade (spd)',i,'chars')}${f(c,'energy','Energia inicial',i,'chars')}${f(c,'max','Energia máxima',i,'chars')}${picker(c,i)}${bag(c,i)}${f(c,'injury','Ferimento inicial',i,'chars')}${f(c,'block','Palavras bloqueadas pelo ferimento (inclua variações: correr, correu)',i,'chars')}<div class="row"><button data-del="chars" data-i="${i}">Excluir personagem</button></div></div>`}
+function render(){$('#now').textContent=L.list[L.cur].title||'(sem título)';$('#full').hidden=!failed;$('#nav').innerHTML=['Escrever','Fichas','Relatório','Backup'].map(n=>`<button class="${n===tab?'on':''}" data-tab="${n}">${n}</button>`).join('');
  const v=$('#view');
  const ch=D.chapters[D.cur];
+ if(tab==='Histórias')v.innerHTML=library();
  if(tab==='Escrever'){v.innerHTML=`<label for="cap">Capítulo</label><select id="cap">${D.chapters.map((c,i)=>`<option value="${i}" ${i===D.cur?'selected':''}>${i+1}. ${h(c.title)}</option>`).join('')}</select><label for="title">Título</label><input id="title" value="${h(ch.title)}"><div class="row"><button class="on" data-act="review">Salvar e revisar</button><button data-act="newcap">Novo capítulo</button>${D.chapters.length>1?'<button data-act="delcap">Excluir capítulo</button>':''}</div><p class="mut" id="note" aria-live="polite">${h(note)}</p><div id="ed"><div id="back" aria-hidden="true"></div><textarea id="tx" aria-label="Texto do capítulo" placeholder="Escreva aqui">${h(ch.text)}</textarea></div><div id="under"></div><div class="row"><button data-act="blank">Começar do zero</button><button data-act="demo">Restaurar exemplo</button></div>`;
   paint();under()}
- if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">Copie o texto e guarde em um lugar seguro, como um documento ou e-mail para você.</p><button class="on" data-act="export">Copiar backup</button><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Substituir tudo pelo backup</button></div><p id="imsg" class="mut"></p>`;
+ if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">O backup inclui todas as histórias e imagens. Copie o texto e guarde em um lugar seguro, como um documento ou e-mail para você.</p><button class="on" data-act="export">Copiar backup</button><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Importar backup</button></div><p id="imsg" class="mut"></p>`;
  if(tab==='Fichas'){const f=(o,k,l,i,w)=>`<label for="${w}${i}${k}">${l}</label><input id="${w}${i}${k}" data-w="${w}" data-i="${i}" data-k="${k}" value="${h(o[k])}">`;
-  const part={'Personagens':()=>'<h2>Personagens (estado no início do capítulo)</h2>'+D.chars.map((c,i)=>`<div class="card">${f(c,'name','Nome',i,'chars')}${f(c,'alias','Apelidos (separe por vírgula)',i,'chars')}${f(c,'level','Nível',i,'chars')}${f(c,'group','Grupo',i,'chars')}${f(c,'hp','Vida inicial',i,'chars')}${f(c,'hpmax','Vida máxima',i,'chars')}${f(c,'atk','Ataque (atk)',i,'chars')}${f(c,'def','Defesa (def)',i,'chars')}${f(c,'spd','Velocidade (spd)',i,'chars')}${f(c,'energy','Energia inicial',i,'chars')}${f(c,'max','Energia máxima',i,'chars')}${picker(c,i)}${bag(c,i)}${f(c,'injury','Ferimento inicial',i,'chars')}${f(c,'block','Palavras bloqueadas pelo ferimento (inclua variações: correr, correu)',i,'chars')}<div class="row"><button data-del="chars" data-i="${i}">Excluir personagem</button></div></div>`).join('')+'<button data-act="addc">Adicionar personagem</button>','Ataques':()=>'<h2>Regras de ataque</h2>'+D.rules.map((r,i)=>`<div class="card">${f(r,'term','Ataque ou poder',i,'rules')}${f(r,'level','Nível mínimo (vazio = livre)',i,'rules')}${f(r,'cost','Custo de energia',i,'rules')}<div class="row"><button data-del="rules" data-i="${i}">Excluir regra</button></div></div>`).join('')+'<button data-act="addr">Adicionar ataque</button>','Itens':()=>'<h2>Lista de itens</h2>'+D.items.map((x,i)=>`<div class="card">${f(x,'name','Item',i,'items')}${sel(x,'func','Função',i,[['','Nenhuma'],['cura','Cura (vida)'],['atk','Boost de ataque'],['def','Boost de defesa'],['spd','Boost de velocidade'],['energia','Boost de energia']])}${f(x,'points','Pontos da função',i,'items')}${sel(x,'consume','Gasta uma unidade ao usar?',i,[['','Não (equipamento)'],['sim','Sim (consumível)']])}${f(x,'level','Nível mínimo para usar (vazio = livre)',i,'items')}<div class="row"><button data-del="items" data-i="${i}">Excluir item</button></div></div>`).join('')+'<button data-act="addi">Adicionar item</button>','Grupos':()=>'<h2>Quem não pode atacar quem</h2><p class="mut">A proibição vale em um sentido. Se for mútua, cadastre também o inverso.</p>'+D.bans.map((x,i)=>`<div class="card">${f(x,'from','Este grupo',i,'bans')}${f(x,'to','não pode atacar este grupo',i,'bans')}<div class="row"><button data-del="bans" data-i="${i}">Excluir proibição</button></div></div>`).join('')+'<button data-act="addb">Adicionar proibição</button>','Sinônimos':()=>'<h2>Sinônimos</h2><p class="mut">Vale para palavras bloqueadas, ataques e itens. Inclua conjugações.</p>'+D.syn.map((x,i)=>`<div class="card">${f(x,'word','Palavra ou nome cadastrado',i,'syn')}${f(x,'alts','Variações (separe por vírgula)',i,'syn')}${sug&&sug.i===i?sugPanel():''}<div class="row"><button data-act="sug" data-i="${i}">Sugerir variações</button><button data-del="syn" data-i="${i}">Excluir</button></div></div>`).join('')+'<button data-act="adds">Adicionar sinônimo</button>'};
+  const part={'Personagens':()=>people(f),'Ataques':()=>'<h2>Regras de ataque</h2>'+D.rules.map((r,i)=>`<div class="card">${f(r,'term','Ataque ou poder',i,'rules')}${f(r,'level','Nível mínimo (vazio = livre)',i,'rules')}${f(r,'cost','Custo de energia',i,'rules')}<div class="row"><button data-del="rules" data-i="${i}">Excluir regra</button></div></div>`).join('')+'<button data-act="addr">Adicionar ataque</button>','Itens':()=>'<h2>Lista de itens</h2>'+D.items.map((x,i)=>`<div class="card">${f(x,'name','Item',i,'items')}${sel(x,'func','Função',i,[['','Nenhuma'],['cura','Cura (vida)'],['atk','Boost de ataque'],['def','Boost de defesa'],['spd','Boost de velocidade'],['energia','Boost de energia']])}${f(x,'points','Pontos da função',i,'items')}${sel(x,'consume','Gasta uma unidade ao usar?',i,[['','Não (equipamento)'],['sim','Sim (consumível)']])}${f(x,'level','Nível mínimo para usar (vazio = livre)',i,'items')}<div class="row"><button data-del="items" data-i="${i}">Excluir item</button></div></div>`).join('')+'<button data-act="addi">Adicionar item</button>','Grupos':()=>'<h2>Quem não pode atacar quem</h2><p class="mut">A proibição vale em um sentido. Se for mútua, cadastre também o inverso.</p>'+D.bans.map((x,i)=>`<div class="card">${f(x,'from','Este grupo',i,'bans')}${f(x,'to','não pode atacar este grupo',i,'bans')}<div class="row"><button data-del="bans" data-i="${i}">Excluir proibição</button></div></div>`).join('')+'<button data-act="addb">Adicionar proibição</button>','Sinônimos':()=>'<h2>Sinônimos</h2><p class="mut">Vale para palavras bloqueadas, ataques e itens. Inclua conjugações.</p>'+D.syn.map((x,i)=>`<div class="card">${f(x,'word','Palavra ou nome cadastrado',i,'syn')}${f(x,'alts','Variações (separe por vírgula)',i,'syn')}${sug&&sug.i===i?sugPanel():''}<div class="row"><button data-act="sug" data-i="${i}">Sugerir variações</button><button data-del="syn" data-i="${i}">Excluir</button></div></div>`).join('')+'<button data-act="adds">Adicionar sinônimo</button>'};
   v.innerHTML=`<div class="row sub">${Object.keys(part).map(n=>`<button class="${n===sec?'on':''}" data-sec="${n}">${n}</button>`).join('')}</div>`+'<div id="secbody">'+part[sec]()+'</div>'}
  if(tab==='Relatório'&&!(rev&&rev.id===ch.id))v.innerHTML=`<h2>${D.cur+1}. ${h(ch.title)}</h2><p>Este capítulo ainda não foi revisado.</p><button class="on" data-act="review">Salvar e revisar</button>`;
  else if(tab==='Relatório'){const {r}=rev,open=r.alerts.filter(x=>!ch.done[x.key]),done=r.alerts.filter(x=>ch.done[x.key]);
@@ -256,13 +281,21 @@ function sheet(){toolbar();const s=$('#sheet');if(tab!=='Escrever'||!a){s.hidden
 const clear=()=>{a=b=null;editing=null};
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#bar button'))e.preventDefault()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data-tab],[data-new],[data-quick],[data-type],[data-act],[data-del]');if(!t)return;const d=t.dataset;
- if(d.sec){sec=d.sec;sug=null}
+ if(d.sec){sec=d.sec;sug=null;openChar=null}
+ else if(d.act==='openc'){openChar=+d.i;render();scrollTo(0,0);return}
+ else if(d.act==='charback')openChar=null
+ else if(d.act==='open'){switchStory(+d.i);tab='Escrever';note='';clear();render();scrollTo(0,0);return}
+ else if(d.act==='editstory')openStory=+d.i
+ else if(d.act==='libback')openStory=null
+ else if(d.act==='newstory'){L.list.push(story_('Nova história',blank()));switchStory(L.list.length-1);openStory=L.cur;tab='Histórias'}
+ else if(d.act==='delstory'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para excluir';return}const keep=L.list[L.cur],gone=L.list.splice(+d.i,1)[0];switchStory(keep===gone?0:L.list.indexOf(keep))}
+ else if(d.act==='noimg'){(d.kind==='story'?L.list[d.i]:D.chars[d.i]).img='';save(true)}
  else if(d.act==='review'){clear();sug=null;note='';review();tab='Relatório';render();scrollTo(0,0);return}
  else if(d.act==='qty'){popup(+d.i,d.id);return}
  else if(['less','more','pick'].includes(d.act)){const x=$('#pq');x.value=d.act==='pick'?d.n:Math.min(999,Math.max(1,(+x.value||1)+(d.act==='more'?1:-1)));return}
  else if(d.act==='qtyno'){$('#pop').hidden=true;return}
  else if(d.act==='qtyok'){const p=$('#pop'),c=D.chars[p.dataset.i];c.qty={...c.qty,[p.dataset.id]:String(Math.min(999,Math.max(1,Math.floor(+$('#pq').value||1))))};p.hidden=true;save()}
- else if(d.tab){sug=null;tab=d.tab;note='';clear()}
+ else if(d.tab){openStory=null;if(d.tab!=='Fichas')openChar=null;sug=null;tab=d.tab;note='';clear()}
  else if(d.new){startMark(d.new,range());return}
  else if(d.quick){const [x,y]=d.quick.split(',').map(Number);startMark('attack',{s:x,e:y});return}
  else if(d.act==='legend'){$('#tx')?.blur();legend();return}
@@ -272,18 +305,21 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data
  else if(d.act==='newcap'){D.chapters.push(newChapter('Capítulo '+(D.chapters.length+1)));D.cur=D.chapters.length-1;caret=[0,0];note='';clear();save()}
  else if(d.act==='delcap'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para excluir';return}D.chapters.splice(D.cur,1);D.cur=Math.max(0,D.cur-1);caret=[0,0];save()}
  else if(['fixed','ignore','reopen'].includes(d.act)){const x=rev.r.alerts[d.n],done=D.chapters[D.cur].done;if(d.act==='reopen')delete done[x.key];else done[x.key]=d.act;save(true)}
- else if(d.act==='export'){const x=$('#out');x.value=JSON.stringify(D);x.select();const fb=()=>$('#msg').textContent='Copie o texto selecionado.';try{navigator.clipboard.writeText(x.value).then(()=>$('#msg').textContent='Backup copiado.',fb)}catch(e){fb()}return}
- else if(d.act==='import'){let n;try{n=JSON.parse($('#in').value);if(!Array.isArray(n.chars)||!Array.isArray(n.rules)||!(Array.isArray(n.chapters)?n.chapters.length&&n.chapters.every(c=>typeof c.text==='string'&&Array.isArray(c.marks)):typeof n.text==='string'))throw 0;n.bans=n.bans||[];migrate(n)}catch(e){$('#imsg').textContent='Esse texto não é um backup completo.';return}
-  if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para substituir';return}D=n;rev=null;save();tab='Escrever';note='Backup importado.'}
+ else if(d.act==='export'){const x=$('#out');x.value=JSON.stringify(L);x.select();const fb=()=>$('#msg').textContent='Copie o texto selecionado.';try{navigator.clipboard.writeText(x.value).then(()=>$('#msg').textContent='Backup copiado.',fb)}catch(e){fb()}return}
+ else if(d.act==='import'){let n,all;const ok=d=>d&&Array.isArray(d.chars)&&Array.isArray(d.rules)&&(Array.isArray(d.chapters)?d.chapters.length&&d.chapters.every(c=>typeof c.text==='string'&&Array.isArray(c.marks)):typeof d.text==='string');
+  try{n=JSON.parse($('#in').value);all=Array.isArray(n.list);if(all){if(!n.list.length||!n.list.every(x=>ok(x.D)))throw 0;n.list=n.list.map(x=>({id:uid(),title:String(x.title||''),img:safeImg(x.img),D:prepare(x.D)}))}else{if(!ok(n))throw 0;prepare(n)}}catch(e){$('#imsg').textContent='Esse texto não é um backup completo.';return}
+  if(!t.dataset.ok){t.dataset.ok=1;t.textContent=all?'Toque de novo para substituir todas as histórias':'Toque de novo para adicionar como nova história';return}
+  if(all){L={cur:Math.min(Math.max(+n.cur||0,0),n.list.length-1),list:n.list};switchStory(L.cur)}else{L.list.push(story_('História importada',n));switchStory(L.list.length-1)}
+  tab='Escrever';note='Backup importado.'}
  else if(d.type){const v=$('#val').value,w=$('#who').value;type=d.type;sheet();$('#who').value=w;if(type==='attack'){$('#val').innerHTML=options(w,D.rules.find(r=>r.term===v||r.id===v)?.id);if(!$('#val').value)suggest();live()}else $('#val').value=D.rules.find(r=>r.id===v)?.term||v;return}
- else if(d.del){sug=null;if(d.del==='items'){const x=D.items[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.item===x.id){m.value=x.name;m.item=''}for(const c of D.chars)c.has=c.has.filter(y=>y!==x.id)}if(d.del==='rules'){const r=D.rules[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.rule===r.id){m.value=r.term;delete m.rule}for(const c of D.chars)c.known=c.known.filter(x=>x!==r.id)}D[d.del].splice(+d.i,1);if(d.del==='chars')for(const k of D.chapters)k.marks=k.marks.filter(m=>D.chars.some(c=>c.id===m.char));save()}
+ else if(d.del){sug=null;if(d.del==='items'){const x=D.items[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.item===x.id){m.value=x.name;m.item=''}for(const c of D.chars)c.has=c.has.filter(y=>y!==x.id)}if(d.del==='rules'){const r=D.rules[d.i];for(const m of D.chapters.flatMap(c=>c.marks))if(m.rule===r.id){m.value=r.term;delete m.rule}for(const c of D.chars)c.known=c.known.filter(x=>x!==r.id)}D[d.del].splice(+d.i,1);if(d.del==='chars')openChar=null;if(d.del==='chars')for(const k of D.chapters)k.marks=k.marks.filter(m=>D.chars.some(c=>c.id===m.char));save()}
  else if(d.act==='mark'){const rid=type==='attack'?$('#val').value:'',v=rid?D.rules.find(r=>r.id===rid).term:$('#val').value.trim(),num=['spend','gain','damage'].includes(type);if(!$('#who').value){$('#err').textContent='Cadastre um personagem em Fichas.';return}if(!v||(num&&!(+v>0))){$('#err').textContent=num?'Informe um número maior que zero.':'Preencha o nome.';return}
   const k={s:a.s,e:a.e,type,value:v,char:$('#who').value,block:$('#blk')?.value||'',target:$('#tgt')?.value||'',rule:rid,item:isItem(type)?undefined:'',qty:$('#qt')?.value||''};if(editing!=null)D.marks.splice(editing,1);
   if(D.marks.some(m=>m.s<k.e&&m.e>k.s)){if(editing!=null)D.marks.splice(editing,0,{...k});$('#err').textContent='Esse trecho já tem uma marcação. Escolha outras palavras.';return}D.marks.push(k);if(!isItem(type))delete k.item;migrate(D);save();clear()}
  else if(d.act==='unmark'){D.marks.splice(editing,1);save();clear()}
  else if(d.act==='cancel')clear()
- else if(d.act==='blank'||d.act==='demo'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para apagar tudo';return}D=migrate(d.act==='demo'?demo():{text:'',chars:[],rules:[],bans:[],marks:[]});rev=null;save();note=''}
- else if(d.act==='addc'){D.chars.push({id:'c'+Date.now(),name:'Novo personagem',hp:'100',hpmax:'100',atk:'10',def:'10',spd:'10',alias:'',attacks:'',known:[],has:[],level:'1',group:'',energy:'100',max:'100',items:'',injury:'',block:''});save()}
+ else if(d.act==='blank'||d.act==='demo'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para apagar esta história';return}D=d.act==='demo'?prepare(demo()):blank();rev=null;openChar=null;save();note=''}
+ else if(d.act==='addc'){openChar=D.chars.length;D.chars.push({id:'c'+Date.now(),img:'',name:'Novo personagem',hp:'100',hpmax:'100',atk:'10',def:'10',spd:'10',alias:'',attacks:'',known:[],has:[],level:'1',group:'',energy:'100',max:'100',items:'',injury:'',block:''});save()}
  else if(d.act==='addr'){D.rules.push({term:'',level:'',cost:'10'});migrate(D);save()}
  else if(d.act==='dropold'){D.chars[d.i].attacks='';save()}
  else if(d.act==='addi'){D.items.push({name:'',level:'',func:'',points:'',consume:''});migrate(D);save()}
@@ -303,10 +339,17 @@ document.addEventListener('change',e=>{const t=e.target;if(sug&&t.dataset.form!=
  if(['who','val','tgt'].includes(t.id))live();
  if(t.dataset.has){const c=D.chars[t.dataset.i];c.has=c.has.filter(x=>x!==t.dataset.has);if(t.checked)c.has.push(t.dataset.has);save();render();document.getElementById(t.id)?.focus({preventScroll:true})}
  if(t.dataset.known){const c=D.chars[t.dataset.i];c.known=c.known.filter(x=>x!==t.dataset.known);if(t.checked)c.known.push(t.dataset.known);save()}});
+// recorta no centro e reduz, para caber no armazenamento
+function loadImage(input){const file=input.files[0],kind=input.dataset.img,target=kind==='story'?L.list[input.dataset.i]:D.chars[input.dataset.i];if(!file||!target)return;
+ const url=URL.createObjectURL(file),im=new Image(),fail=m=>{const x=$('#imgmsg');if(x)x.textContent=m};
+ im.onload=()=>{const side=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=320;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,320,320);g.drawImage(im,(im.width-side)/2,(im.height-side)/2,side,side,0,0,320,320);URL.revokeObjectURL(url);
+  const old=target.img;target.img=c.toDataURL('image/jpeg',.82);if(!save(true)){target.img=old;save(true);render();fail('Sem espaço para salvar esta imagem.');return}render()};
+ im.onerror=()=>{URL.revokeObjectURL(url);fail('Não consegui abrir essa imagem. Tente um JPG ou PNG.')};im.src=url}
+document.addEventListener('change',e=>{if(e.target.dataset.img)loadImage(e.target)});
 document.addEventListener('selectionchange',()=>{const x=$('#tx');if(x&&document.activeElement===x)caret=[x.selectionStart,x.selectionEnd]});
 function typed(x){const ch=D.chapters[D.cur],old=ch.text,now=x.value,at=x.selectionEnd,m=remap(old,now,ch.marks,at),f=remap(old,now,ch.flash,at);
  ch.text=now;ch.marks=m.kept;ch.flash=f.kept;const was=reviewed();caret=[x.selectionStart,at];if(m.lost||f.lost)say(`${m.lost+f.lost} marcação(ões) removida(s) junto com o texto.`);save();paint();if(was)under()}
-document.addEventListener('input',e=>{if(e.target.id==='tx'){typed(e.target);return}if(e.target.id==='title'){D.chapters[D.cur].title=e.target.value;$('#cap').options[D.cur].textContent=`${D.cur+1}. ${e.target.value}`;save();return}
+document.addEventListener('input',e=>{if(e.target.id==='stitle'){L.list[e.target.dataset.i].title=e.target.value;if(+e.target.dataset.i===L.cur)$('#now').textContent=e.target.value;save(true);return}if(e.target.id==='tx'){typed(e.target);return}if(e.target.id==='title'){D.chapters[D.cur].title=e.target.value;$('#cap').options[D.cur].textContent=`${D.cur+1}. ${e.target.value}`;save();return}
  const d=e.target.dataset;
  if(d.w){D[d.w][d.i][d.k]=e.target.value;if((d.w==='rules'&&d.k==='term')||(d.w==='items'&&d.k==='name'))document.querySelectorAll(`[data-rn="${D[d.w][d.i].id}"]`).forEach(x=>x.textContent=e.target.value||'(sem nome)');save()}});
 const vv=window.visualViewport;if(vv){const fix=()=>$('#bar').style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px';vv.addEventListener('resize',fix);vv.addEventListener('scroll',fix)}

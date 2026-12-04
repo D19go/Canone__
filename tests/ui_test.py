@@ -52,7 +52,7 @@ with sync_playwright() as p:
     g.select_option('#cap','0');tab(g,'Relatório');assert 'perdeu lâmina' in view(g),view(g)
     assert g.evaluate('document.documentElement.scrollWidth')<=390
     # dados da versão anterior viram capítulo 1
-    g.evaluate("localStorage.setItem('canone',JSON.stringify({text:'texto antigo',marks:[],chars:[],rules:[],bans:[]}))");g.reload();assert g.input_value('#tx')=='texto antigo'
+    g.evaluate("localStorage.clear();localStorage.setItem('canone',JSON.stringify({text:'texto antigo',marks:[],chars:[],rules:[],bans:[]}))");g.reload();assert g.input_value('#tx')=='texto antigo'
     assert not err,err;print('interface ok');b.close()
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
@@ -71,13 +71,41 @@ with sync_playwright() as p:
     g.click('nav [data-tab="Escrever"]');assert g.locator('#back .er').count()>0
     g.click('#tx');g.keyboard.type('a');assert g.locator('#back .er,#back .wr').count()==0 and g.evaluate('n')==1
     g.click('nav [data-tab="Relatório"]');assert 'Houve mudanças' in view(g) and g.evaluate('n')==1
-    g.click('nav [data-tab="Fichas"]');assert g.locator('#items0name').count()==0 and g.locator('#chars0name').count()==1
+    g.click('nav [data-tab="Fichas"]');assert g.locator('#items0name').count()==0 and g.locator('#chars0name').count()==0 and g.locator('.tile').count()==3;g.locator('.tile').first.click();assert g.locator('#chars0name').count()==1
     assert g.locator('[data-qty]').count()==0
-    q=g.locator('.card').first.locator('[data-act=qty]').first;box=q.bounding_box();assert box['x']>250,box;q.click()
+    q=g.locator('[data-act=qty]').first;box=q.bounding_box();assert box['x']>250,box;q.click()
     g.click('[data-act=more]');g.click('[data-act=more]');assert g.input_value('#pq')=='3';g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/pop.png');g.click('[data-act=qtyok]')
-    assert 'x3' in q.inner_text();g.reload();g.click('nav [data-tab="Fichas"]');assert 'x3' in q.inner_text()
+    assert 'x3' in q.inner_text();g.reload();g.click('nav [data-tab="Fichas"]');g.locator('.tile').first.click();assert 'x3' in q.inner_text()
     q.click();g.click('[data-act=pick][data-n="10"]');g.click('[data-act=qtyno]');assert 'x3' in q.inner_text()
     g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/fichas.png')
     for n in ['Ataques','Itens','Grupos','Sinônimos','Personagens']:
         sec(g,n);assert g.evaluate('document.documentElement.scrollWidth')<=390,n
     assert not err,err;print('salvar, seções e quantidade ok');b.close()
+from PIL import Image
+IMG='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/foto.png';Image.new('RGB',(2400,1600),(200,40,40)).save(IMG)
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    # dados da versão anterior viram a primeira história
+    g.goto(URL);g.evaluate("localStorage.clear();localStorage.setItem('canone',JSON.stringify({text:'texto antigo',marks:[],chars:[{id:'k',name:'Ana'}],rules:[],bans:[]}))");g.reload()
+    assert g.input_value('#tx')=='texto antigo' and g.inner_text('#now')=='Minha história'
+    tab(g,'Fichas');g.locator('.tile',has_text='Ana').click();g.set_input_files('[data-img=char]',IMG);g.wait_for_selector('.up>img')
+    src=g.get_attribute('.up>img','src');assert src.startswith('data:image/jpeg') and len(src)<60000
+    assert g.evaluate("(()=>{const i=document.querySelector('.up>img');return [i.naturalWidth,i.naturalHeight]})()")==[320,320]
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/char.png');g.click('[data-act=charback]');assert g.locator('.tile img').count()==1
+    g.click('[data-act=addc]');g.fill('#chars1name','Bruno');g.click('[data-act=charback]');assert g.locator('.tile').count()==3;g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/grid.png')
+    # segunda história, independente
+    g.click('#lib');g.click('[data-act=newstory]');g.fill('#stitle','Segunda');g.set_input_files('[data-img=story]',IMG);g.wait_for_selector('.up>img')
+    g.click('.card [data-act=open]');assert g.input_value('#tx')=='' and g.inner_text('#now')=='Segunda'
+    g.fill('#tx','outro texto');tab(g,'Fichas');assert g.locator('.tile').count()==1
+    g.click('#lib');assert g.locator('.tile').count()==3 and g.locator('.tile img').count()==1;g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/lib.png')
+    g.locator('.tile',has_text='Minha história').click();assert g.input_value('#tx')=='texto antigo'
+    g.reload();g.click('#lib');g.locator('.tile',has_text='Segunda').click();assert g.input_value('#tx')=='outro texto'
+    tab(g,'Backup');g.click('[data-act=export]');bk=g.input_value('#out')
+    g.click('#lib');g.locator('[data-act=editstory]').nth(0).click();g.click('[data-act=delstory]');g.click('[data-act=delstory]');assert g.locator('.tile').count()==2 and g.inner_text('#now')=='Segunda'
+    tab(g,'Backup');g.fill('#in',bk);g.click('[data-act=import]');g.click('[data-act=import]');g.click('#lib');assert g.locator('.tile').count()==3
+    # backup antigo (uma história) é adicionado, sem apagar as outras; imagem maliciosa é descartada
+    tab(g,'Backup');g.fill('#in','{"text":"solto","marks":[],"chars":[{"id":"z","name":"Z","img":"x\\" onerror=\\"alert(1)"}],"rules":[]}');g.click('[data-act=import]');g.click('[data-act=import]')
+    assert g.input_value('#tx')=='solto';tab(g,'Fichas');assert g.locator('.tile img').count()==0;g.click('#lib');assert g.locator('.tile').count()==4
+    # falha ao salvar é avisada
+    tab(g,'Escrever');g.evaluate("Storage.prototype.setItem=()=>{throw new Error('cheio')};0");g.fill('#tx','x');assert g.is_visible('#full')
+    assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('grade, imagens e histórias ok');b.close()

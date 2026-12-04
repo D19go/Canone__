@@ -5,6 +5,11 @@ Protótipo de revisor de consistência narrativa. Roda no navegador, sem servido
 ## Usar
 Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 
+## Histórias e imagens
+- O botão **▦ Histórias**, no canto superior, abre a grade de histórias. Cada história tem capítulos, personagens, regras e itens próprios.
+- Em **Fichas › Personagens**, a grade mostra imagem e nome; toque para abrir a ficha e adicionar ou trocar a imagem.
+- As imagens são recortadas em quadrado (320 px) e guardadas no próprio app.
+
 ## Desenvolver
 - `src/logic.js`: regras de análise
 - `src/app.html`: interface
@@ -13,6 +18,8 @@ Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 - `python3 tests/ui_test.py`: testes de interface (requer Playwright)
 
 ## Limitações
+- O armazenamento do app é limitado; muitas imagens e textos podem enchê-lo (o app avisa quando não consegue salvar).
+- O backup inclui todas as histórias e imagens, então pode ficar grande para copiar.
 - A revisão roda ao tocar em Salvar e revisar.
 - Capítulos seguem a ordem; flashbacks não alteram o estado.
 - Sem assinatura fixa no APK: use a aba Backup antes de atualizar.
