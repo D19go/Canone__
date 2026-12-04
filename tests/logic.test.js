@@ -14,7 +14,7 @@ a.strictEqual(r.alerts.filter(x=>/aparece enquanto/.test(x.msg)).length,1);
 a.strictEqual(r.state[0].en,0);
 a.strictEqual(findAll('Não correria; vai correr.','correr').length,1);
 const m=remap('abc def','XX abc def',[{s:4,e:7}]);a.deepStrictEqual(m.kept[0],{s:7,e:10});
-a.strictEqual(remap('abc def','abc dXf',[{s:4,e:7}]).lost,1);
+a.strictEqual(remap('abc def','abc dXf',[{s:4,e:7}]).lost,0);
 console.log('lógica ok')
 const ch=[{id:'a',name:'A',level:'3',group:'Luz',attacks:'Raio',energy:50},{id:'b',name:'B',group:'Sombra',attacks:'raio',energy:50}];
 const x=analyze('A atacou B.',ch,[{term:'raio',level:'5',cost:'20'}],[{s:0,e:10,char:'a',type:'attack',value:'raio',target:'b'}],[{from:'luz',to:'sombra'}]);
@@ -46,3 +46,14 @@ F=analyze('abcdefgh',who,[],[mk(0,'use','espada'),mk(1,'remove','espada')],[],ca
 let G=analyze('abcdefgh',who,[],[mk(0,'use','poção','3')],[],cat);a(G.alerts.some(q=>/usou 3 de "poção", mas tinha 2/.test(q.msg)));a.strictEqual(G.state[0].hp,50);
 G=analyze('abcdefgh',who,[],[mk(0,'damage','99'),mk(1,'use','poção')],[],cat);a(G.alerts.some(q=>/vida 0/.test(q.msg)));
 const K=resolve(migrate({rules:[],chars:[{id:'a',name:'A',items:'flecha'}],marks:[]}));a.strictEqual(K.chars[0].items,'flecha');console.log('funções de item ok')
+const {story,newChapter}=require('../src/logic');
+const mm=[{s:2,e:6}],ed=(o,n,c)=>remap(o,n,mm,c).kept.map(x=>n.slice(x.s,x.e));
+a.deepStrictEqual(ed('o aros x','o ar x',4),['ar']);a.deepStrictEqual(ed('o aros x','o  x',2),[]);
+a.deepStrictEqual(ed('o aros x','o arco x',5),['arco']);a.deepStrictEqual(ed('o aros x','o arcos x',5),['arcos']);
+a.deepStrictEqual(ed('o aros x','o aross x',7),['aross']);a.deepStrictEqual(ed('o aros x','z',1),[]);a.deepStrictEqual(ed('o aros x','o aros, x',7),['aros']);
+const S=migrate({text:'raio feriu',marks:[{s:0,e:4,char:'a',type:'attack',value:'raio'},{s:5,e:10,char:'a',type:'hurt',value:'corte',block:'correr'}],rules:[{term:'raio',cost:'30'}],bans:[],chars:[{id:'a',name:'A',energy:'50',max:'50',attacks:'raio',hp:'10',atk:'1'}]});
+const c2=newChapter('2');c2.text='Ele disparou. raio';c2.marks=[{s:14,e:18,char:'a',type:'attack',value:'raio',rule:S.rules[0].id}];S.chapters.push(c2);S.syn=[{word:'correr',alts:'disparou'}];
+let T=story(S,1);a.strictEqual(T.chars[0].energy,20);a(T.r.alerts.some(q=>q.level==='verificar'&&/"disparou" aparece/.test(q.msg)));a(T.r.alerts.some(q=>/precisa de 30 e tem 20/.test(q.msg)));
+c2.flash=[{s:0,e:18}];T=story(S,1);a.strictEqual(T.r.alerts.length,0);a.strictEqual(T.r.state[0].en,20);
+S.chapters[0].marks=[];c2.flash=[];a(!story(S,1).r.alerts.some(q=>/energia suficiente/.test(q.msg)));
+a.strictEqual(JSON.parse(JSON.stringify(S)).chapters.length,2);console.log('capítulos, sinônimos e edição ok')

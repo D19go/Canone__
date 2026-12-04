@@ -13,8 +13,9 @@ Abra `index.html` no navegador. Os dados ficam no `localStorage`.
 - `python3 tests/ui_test.py`: testes de interface (requer Playwright)
 
 ## Limitações
-- Um capítulo só; o estado final não passa para o próximo.
-- Detecção por nome exato.
+- Capítulos seguem a ordem; flashbacks não alteram o estado.
+- Sem assinatura fixa no APK: use a aba Backup antes de atualizar.
+- Detecção por nome exato ou sinônimo cadastrado.
 - Atk, def e spd são registrados, sem cálculo de combate.
 - Não há IA integrada; o app copia um pedido para colar em um chat.
 

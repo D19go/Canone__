@@ -3,19 +3,31 @@ function findAll(text,term){const out=[],t=term.trim();if(!t)return out;
  const re=new RegExp('(?<![\\p{L}\\p{N}])'+norm(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu');
  const n=norm(text.normalize('NFC'));let m;while((m=re.exec(n)))out.push([m.index,m.index+m[0].length]);return out}
 const list=s=>(s||'').split(',').map(x=>x.trim()).filter(Boolean);
-function remap(oldT,newT,marks){let p=0;while(p<oldT.length&&p<newT.length&&oldT[p]===newT[p])p++;
- let s=0;while(s<oldT.length-p&&s<newT.length-p&&oldT[oldT.length-1-s]===newT[newT.length-1-s])s++;
- const end=oldT.length-s,d=newT.length-oldT.length,kept=[];
- for(const m of marks){if(m.e<=p)kept.push(m);else if(m.s>=end)kept.push({...m,s:m.s+d,e:m.e+d})}
+// marcação só sai quando todo o trecho marcado é apagado
+function remap(oldT,newT,marks,caret){const max=Math.min(oldT.length,newT.length),tail=caret==null?max:Math.min(max,newT.length-caret);
+ let s=0;while(s<tail&&oldT[oldT.length-1-s]===newT[newT.length-1-s])s++;
+ let p=0;while(p<max-s&&oldT[p]===newT[p])p++;
+ const end=oldT.length-s,d=newT.length-oldT.length,n=newT.length-s-p,ins=newT.slice(p,p+n),kept=[];
+ for(const m of marks){let a=m.s,b=m.e;
+  if(b<=p){if(b===p&&end===p&&/^\p{L}+/u.test(ins)&&/\p{L}/u.test(oldT[p-1]||''))b+=ins.match(/^\p{L}+/u)[0].length}
+  else if(a>=end){a+=d;b+=d}
+  else if(a>=p&&b<=end){ // tudo o que estava marcado foi substituído
+   if(!n||/\s/.test(oldT.slice(p,a)+oldT.slice(b,end)))continue;a=p;b=p+n}
+  else{a=a<p?a:p;b=b>end?b+d:p+n}
+  while(a<b&&/\s/.test(newT[a]))a++;while(b>a&&/\s/.test(newT[b-1]))b--;
+  if(b>a)kept.push({...m,s:a,e:b})}
  return{kept,lost:marks.length-kept.length}}
+// sinônimos cadastrados: a palavra e suas variações
+function terms(t,syn){const e=(syn||[]).find(x=>norm((x.word||'').trim())===norm((t||'').trim())&&t.trim());return[t,...list(e?.alts)]}
+const hits=(text,t,syn)=>terms(t,syn).flatMap(x=>findAll(text,x));
 const FN={cura:['hp','vida'],energia:['en','energia'],atk:['atk','ataque'],def:['def','defesa'],spd:['spd','velocidade']};
 const qtyOf=v=>Math.min(999,Math.max(1,Math.floor(+v||1)));
 const count=(a,v)=>a.filter(x=>norm(x)===norm(v)).length;
 function take(a,v,n){for(let i=a.length-1;i>=0&&n>0;i--)if(norm(a[i])===norm(v)){a.splice(i,1);n--}}
 const bagText=a=>[...new Set(a)].map(x=>count(a,x)>1?`${x} x${count(a,x)}`:x).join(', ');
-function analyze(text,chars,rules,marks,bans=[],catalog=[]){
+function analyze(text,chars,rules,marks,bans=[],catalog=[],syn=[]){
  const st={},log=[],alerts=[];
- for(const c of chars)st[c.id]={c,en:+c.energy||0,max:+c.max||0,hp:+c.hp||0,hpmax:+c.hpmax||0,atk:+c.atk||0,def:+c.def||0,spd:+c.spd||0,boosted:[],items:list(c.items),inj:c.injury?[{name:c.injury,block:list(c.block),at:0}]:[],hist:[]};
+ for(const c of chars)st[c.id]={c,en:+c.energy||0,max:+c.max||0,hp:+c.hp||0,hpmax:+c.hpmax||0,atk:+c.atk||0,def:+c.def||0,spd:+c.spd||0,boosted:[...(c.boosted||[])],items:list(c.items),inj:c.injuries?c.injuries.map(i=>({...i,at:0})):c.injury?[{name:c.injury,block:list(c.block),at:0}]:[],temp:{},hist:[]};
  const ev=marks.map(m=>({pos:m.s,m}));
  for(const c of chars){const s=st[c.id];
   // eventos em ordem de leitura
@@ -49,13 +61,13 @@ function analyze(text,chars,rules,marks,bans=[],catalog=[]){
    if(ok&&it){const eat=it.consume==='sim';if(eat)take(s.items,v,n);const fx=FN[it.func],pts=(+it.points||0)*(eat?n:1);
     if(fx&&pts){const [k,label]=fx;
      if(k==='hp'||k==='en'){const top=k==='hp'?s.hpmax:s.max,after=top?Math.max(s[k],Math.min(top,s[k]+pts)):s[k]+pts;d+=`, ${label} ${s[k]} → ${after}`;s[k]=after}
-     else if(eat||!s.boosted.includes(norm(v))){d+=`, ${label} ${s[k]} → ${s[k]+pts}`;s[k]+=pts;s.boosted.push(norm(v))}}}}
+     else if(eat||!s.boosted.includes(norm(v))){d+=`, ${label} ${s[k]} → ${s[k]+pts}`;s[k]+=pts;if(eat)s.temp[k]=(s.temp[k]||0)+pts;else s.boosted.push(norm(v))}}}}
   else if(m.type==='hurt'){const i={name:v,block:list(m.block),at:m.e};s.inj.push(i);windows[m.char].push({...i,end:Infinity});d=`ferimento: ${v}`}
   else if(m.type==='heal'){const had=s.inj.some(x=>norm(x.name)===norm(v));if(!had)warn(`Cura de "${v}", mas ${nm} não tinha esse ferimento.`);s.inj=s.inj.filter(x=>norm(x.name)!==norm(v));for(const w of windows[m.char])if(norm(w.name)===norm(v)&&w.end===Infinity)w.end=m.s;d=`curou ${v}`}
   log.push({pos:m.s,name:nm,desc:d,quote:q})}
- for(const c of chars)for(const w of windows[c.id])for(const term of w.block)for(const [a,b] of findAll(text,term))
+ for(const c of chars)for(const w of windows[c.id])for(const term of w.block)for(const [a,b] of hits(text,term,syn))
   if(a>=w.at&&a<w.end)alerts.push({level:'verificar',pos:a,quote:snippet(text,a,b),msg:`"${text.slice(a,b)}" aparece enquanto ${c.name} está com ${w.name}. Confira se é ele e se a ação é possível.`});
- for(const r of rules.filter(r=>+r.cost))for(const [a,b] of findAll(text,r.term)){const [ps,pe]=para(text,a);
+ for(const r of rules.filter(r=>+r.cost))for(const [a,b] of hits(text,r.term,syn)){const [ps,pe]=para(text,a);
   if(!marks.some(m=>(m.type==='spend'||m.type==='attack')&&m.s<pe&&m.e>ps))alerts.push({level:'verificar',pos:a,quote:snippet(text,a,b),msg:`"${r.term}" custa ${r.cost} de energia, mas não há marcação de gasto neste parágrafo.`})}
  for(const {m} of ev){if(m.type!=='spend')continue;const q=text.slice(m.s,m.e);
   for(const r of rules)if(findAll(q,r.term).length&&Math.abs(+m.value)!==+r.cost)alerts.push({level:'erro',pos:m.s,quote:q,msg:`Gasto marcado (${m.value}) difere do custo de "${r.term}" (${r.cost}).`})}
@@ -63,24 +75,42 @@ function analyze(text,chars,rules,marks,bans=[],catalog=[]){
 function para(t,i){const s=t.lastIndexOf('\n',i)+1;let e=t.indexOf('\n',i);return[s,e<0?t.length:e]}
 function snippet(t,a,b){const [s,e]=para(t,a);const x=Math.max(s,a-35),y=Math.min(e,b+35);return(x>s?'…':'')+t.slice(x,y)+(y<e?'…':'')}
 // liga personagens e marcações às regras por id, para renomear sem quebrar
-function migrate(D){D.items=D.items||[];let n=0;const newId=()=>'r'+Date.now().toString(36)+(n++)+Math.random().toString(36).slice(2,5);
+function migrate(D){chapters(D);D.items=D.items||[];let n=0;const newId=()=>'r'+Date.now().toString(36)+(n++)+Math.random().toString(36).slice(2,5);
  for(const r of D.rules)r.id=r.id||newId();
  const by=name=>D.rules.find(r=>r.term.trim()&&norm(r.term.trim())===norm((name||'').trim()));
  for(const c of D.chars)if(!c.known){c.known=[];const left=[];for(const x of list(c.attacks)){const r=by(x);if(r)c.known.push(r.id);else left.push(x)}c.attacks=left.join(', ')}
- for(const m of D.marks)if(m.type==='attack'&&!m.rule){const r=by(m.value);if(r)m.rule=r.id}
+ const all=D.chapters.flatMap(c=>c.marks);
+ for(const m of all)if(m.type==='attack'&&!m.rule){const r=by(m.value);if(r)m.rule=r.id}
  for(const i of D.items)i.id=i.id||'i'+newId();
  const item=name=>{const t=(name||'').trim();if(!t)return'';let i=D.items.find(x=>norm(x.name.trim())===norm(t));if(!i){i={id:'i'+newId(),name:t,level:''};D.items.push(i)}return i.id};
  for(const c of D.chars)if(!c.has){c.has=list(c.items).map(item);c.items=''}
- for(const m of D.marks)if(['add','remove','use'].includes(m.type)&&m.item===undefined)m.item=item(m.value);
+ for(const m of all)if(['add','remove','use'].includes(m.type)&&m.item===undefined)m.item=item(m.value);
  return D}
-function resolve(D){const get=id=>D.rules.find(r=>r.id===id),it=id=>(D.items||[]).find(i=>i.id===id)?.name.trim();
+function resolve(D,marks=D.marks){const get=id=>D.rules.find(r=>r.id===id),it=id=>(D.items||[]).find(i=>i.id===id)?.name.trim();
  return{chars:D.chars.map(c=>({...c,items:[...(c.has||[]).flatMap(id=>it(id)?Array(qtyOf(c.qty?.[id])).fill(it(id)):[]),...list(c.items)].join(','),attacks:[...(c.known||[]).map(id=>get(id)?.term.trim()).filter(Boolean),...list(c.attacks)].join(',')})),
- marks:D.marks.map(m=>m.type==='attack'&&get(m.rule)?{...m,value:get(m.rule).term}:it(m.item)?{...m,value:it(m.item)}:m)}}
+ marks:marks.map(m=>m.type==='attack'&&get(m.rule)?{...m,value:get(m.rule).term}:it(m.item)?{...m,value:it(m.item)}:m)}}
 // ataques citados no texto e quem foi nomeado por último antes de cada um
-function mentions(text,chars,rules){const names=chars.flatMap(c=>[c.name,...list(c.alias)].flatMap(n=>findAll(text,n).map(([s,e])=>({s,e,id:c.id}))));
- return rules.filter(r=>r.term.trim()).flatMap(r=>findAll(text,r.term).map(([s,e])=>{const [ps]=para(text,s),before=names.filter(n=>n.e<=s).sort((x,y)=>y.s-x.s)[0];
+function mentions(text,chars,rules,syn){const names=chars.flatMap(c=>[c.name,...list(c.alias)].flatMap(n=>findAll(text,n).map(([s,e])=>({s,e,id:c.id}))));
+ return rules.filter(r=>r.term.trim()).flatMap(r=>hits(text,r.term,syn).map(([s,e])=>{const [ps]=para(text,s),before=names.filter(n=>n.e<=s).sort((x,y)=>y.s-x.s)[0];
   return{s,e,rule:r.id,char:before?.id||'',sure:!!before&&before.s>=ps}})).sort((x,y)=>x.s-y.s)}
 // confere um ataque no ponto do texto em que acontece
 function checkAttack(text,chars,rules,marks,bans,cand){const upto=[...marks.filter(m=>m.s<cand.s),cand];
  return analyze(text,chars,rules,upto,bans).alerts.filter(a=>a.mark===cand)}
-if(typeof module!=='undefined')module.exports={bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack};
+// os textos ficam em capítulos; D.text e D.marks apontam para o capítulo aberto
+const newChapter=title=>({id:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,text:'',marks:[],flash:[],done:{}});
+function chapters(D){D.syn=D.syn||[];if(!D.chapters){D.chapters=[{...newChapter('Capítulo 1'),text:D.text||'',marks:D.marks||[]}];delete D.text;delete D.marks}
+ D.cur=Math.min(Math.max(D.cur||0,0),D.chapters.length-1);
+ for(const k of ['text','marks'])Object.defineProperty(D,k,{configurable:true,enumerable:false,get(){return D.chapters[D.cur][k]},set(v){D.chapters[D.cur][k]=v}});
+ return D}
+const inside=(fl,pos)=>fl.some(f=>pos>=f.s&&pos<f.e);
+function runChapter(D,ch,chars){const R=resolve(D,ch.marks),fl=ch.flash||[];
+ const r=analyze(ch.text,chars,D.rules,R.marks.filter(m=>!inside(fl,m.s)),D.bans,D.items,D.syn);
+ r.alerts=r.alerts.filter(a=>!inside(fl,a.pos));
+ for(const a of r.alerts){const [s,e]=para(ch.text,a.pos);a.key=a.msg+'|'+ch.text.slice(s,e)}
+ return r}
+// estado no fim de um capítulo vira o inicial do próximo
+function carry(state){return state.map(s=>{const t=k=>s[k]-(s.temp[k]||0),has=k=>String(s.c[k]??'').trim()!=='';
+ return{...s.c,energy:s.en,hp:has('hp')||s.hp?s.hp:'',atk:t('atk'),def:t('def'),spd:t('spd'),items:s.items.join(','),boosted:s.boosted,injury:'',block:'',injuries:s.inj.map(i=>({name:i.name,block:i.block}))}})}
+function story(D,idx=D.cur){let chars=resolve(D).chars;for(let i=0;i<idx;i++)chars=carry(runChapter(D,D.chapters[i],chars).state);
+ return{chars,r:runChapter(D,D.chapters[idx],chars)}}
+if(typeof module!=='undefined')module.exports={bagText,analyze,remap,findAll,migrate,resolve,mentions,checkAttack,story,newChapter,terms};
