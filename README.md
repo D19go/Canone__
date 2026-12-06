@@ -12,6 +12,13 @@ Na aba **Backup**, salve o arquivo fora do app: desinstalar apaga a pasta intern
 - Em **Fichas › Personagens**, a grade mostra imagem e nome; toque para abrir a ficha e adicionar ou trocar a imagem.
 - As imagens são recortadas em quadrado (320 px) e guardadas no próprio app.
 
+## Estilos de história
+Em **▦ Histórias › ✎ Editar**, escolha o estilo. A conferência é a mesma; mudam os nomes, os graus e os campos exibidos.
+- Asiáticos: shounen, seinen, shoujo, josei, isekai, cultivo (xianxia), murim, caçadores e sistema, mecha. Shounen, seinen, shoujo e josei são públicos-alvo, não gêneros: o preset é só um ponto de partida.
+- Outros: aventura/RPG, fantasia, ficção científica, terror, mistério, romance.
+- Os nomes e a lista de graus podem ser ajustados por história.
+- As marcações **Muda nível** e **Aprende** registram evolução no meio do texto.
+
 ## Desenvolver
 - `src/logic.js`: regras de análise
 - `src/app.html`: interface

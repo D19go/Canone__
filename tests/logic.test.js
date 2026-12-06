@@ -77,3 +77,18 @@ r.L.cur=0;L_.sync(s,r.L,r.cache);assert.equal(s.f.get('story-a.json'),'{quebrado
 r=L_.unpack(s);L_.sync(s,r.L,r.cache);assert.equal(s.f.get('story-a.json'),'{quebrado');
 s.f.delete('library.json');r=L_.unpack(s);assert.equal(r.L.list.length,1);
 assert.equal(L_.unpack(mem()).L,null);console.log('arquivos ok')}
+
+{const assert=require('assert'),L_=require('../src/logic.js');
+assert.equal(new Set(L_.STYLES.map(s=>s.id)).size,L_.STYLES.length);
+const D=L_.migrate({style:'xianxia',text:'a b c d e f',bans:[],chars:[{id:'c',name:'Lin',level:'1',energy:'100',attacks:''}],rules:[{term:'Palma',level:'2',cost:'10'}],marks:[]});
+const r=D.rules[0].id,mk=(s,type,value,x={})=>({s,e:s+1,type,value,char:'c',...x});
+D.marks=[mk(0,'attack','Palma',{rule:r})];let a=L_.story(D).r.alerts.map(x=>x.msg);
+assert(a.some(m=>m.includes('não está na lista de técnicas')||m.includes('sem lista de técnicas')),a);assert(a.includes('Lin é Refinamento de Qi e "Palma" exige Fundação.'),a);
+// subir de grau e aprender passam a valer dali em diante e seguem para o próximo capítulo
+D.marks=[mk(0,'level','2'),mk(2,'learn','Palma',{rule:r}),mk(4,'attack','Palma',{rule:r})];assert.deepStrictEqual(L_.story(D).r.alerts,[]);
+D.chapters.push({...L_.newChapter('2'),text:'x',marks:[mk(0,'attack','Palma',{rule:r})]});let n=L_.story(D,1);assert.deepStrictEqual(n.r.alerts,[]);assert.equal(n.r.state[0].en,80);assert.equal(n.r.state[0].level,'2');
+D.rules[0].term='Palma Celeste';assert.deepStrictEqual(L_.story(D,1).r.alerts,[]);
+// antes de aprender, o erro continua
+D.chapters[0].marks=[mk(0,'attack','Palma',{rule:r}),mk(2,'learn','Palma',{rule:r})];assert(L_.story(D,0).r.alerts.some(x=>x.level!=='x'));
+const V=L_.voc({style:'shoujo',voc:{energy:'<img>ânimo'},ranks:'A, B'});assert.equal(V.energy,'imgânimo');assert.deepStrictEqual(V.ranks,['A','B']);assert.equal(V.body,false);
+assert.equal(L_.voc({style:'inexistente'}).id,'geral');console.log('estilos ok')}

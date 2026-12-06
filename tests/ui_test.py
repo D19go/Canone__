@@ -130,3 +130,23 @@ with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(accept_downloads=True);g.goto(URL);g.click('nav [data-tab="Backup"]')
     with g.expect_download() as d: g.click('[data-act=exportfile]')
     assert d.value.suggested_filename.startswith('canone-backup-');print('download ok');b.close()
+
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);g.evaluate("localStorage.clear();0");g.reload()
+    g.click('#lib');g.click('[data-act=newstory]');g.select_option('#style','xianxia');assert 'Cultivo' in g.inner_text('#now')
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/style.png',full_page=True)
+    g.click('.card [data-act=open]');g.fill('#tx','Lin avançou. Lin aprendeu Palma. Lin usou Palma.')
+    tab(g,'Fichas');assert 'Técnicas' in g.inner_text('#view');g.click('[data-act=addc]');g.fill('#chars0name','Lin');g.select_option('#chars0level','1');g.fill('#chars0energy','50')
+    sec(g,'Ataques');g.click('[data-act=addr]');g.fill('#rules0term','Palma');g.select_option('#rules0level','2');g.fill('#rules0cost','10')
+    tab(g,'Escrever')
+    def mark(word,kind,val):
+        sel(g,word,0);g.click(f'[data-new={kind}]');g.select_option('#val',label=val);g.click('[data-act=mark]')
+    mark('avançou','level','Fundação');mark('aprendeu','learn','Palma (fora da ficha inicial)');mark('usou','attack','Palma (fora da ficha inicial)')
+    g.locator('#bar [data-act=review]').click();t=g.inner_text('#view');assert 'alertas (0)' in t and 'Reino: Fundação' in t and 'Qi: 40' in t,t
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/report.png',full_page=True)
+    g.click('#lib');g.locator('[data-act=editstory]').last.click();g.select_option('#style','romance');g.click('.card [data-act=open]');assert g.locator('[data-new=damage]').count()==0
+    tab(g,'Fichas');sec(g,'Personagens');g.locator('.tile').first.click();assert g.locator('#chars0hp').count()==0 and g.locator('#chars0atk').count()==0
+    g.click('#lib');g.locator('[data-act=editstory]').last.click();g.click('summary');g.fill('#v-energy','ânimo<b>');g.fill('#v-level','laço');assert g.locator('#v-level').is_visible()
+    g.click('.card [data-act=open]');assert 'Gasta ânimob' in g.inner_text('#bar')
+    assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('estilos na interface ok');b.close()
