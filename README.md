@@ -12,6 +12,13 @@ Na aba **Backup**, salve o arquivo fora do app: desinstalar apaga a pasta intern
 - Em **Fichas › Personagens**, a grade mostra imagem e nome; toque para abrir a ficha e adicionar ou trocar a imagem.
 - As imagens são recortadas em quadrado (320 px) e guardadas no próprio app.
 
+## Escrever
+- O cabeçalho tem **▦ Histórias** (esquerda) e **☰ Menu** (direita). O menu abre Escrever, Fichas, Relatório e Backup, a troca e o título do capítulo, a descrição e a **ordem dos capítulos** (▲ e ▼).
+- O campo de texto ocupa a tela, com rolagem própria, números de linha e a linha atual centralizada enquanto você digita.
+- O rodapé tem **Salvar** (que revisa), o contador de caracteres e **＋ Capítulo**.
+- Mudar a ordem dos capítulos refaz a revisão, porque o estado de um capítulo passa para o seguinte.
+- **Começar do zero** e **Restaurar exemplo** ficam na aba Backup.
+
 ## Estilos de história
 Em **▦ Histórias › ✎ Editar**, escolha o estilo. A conferência é a mesma; mudam os nomes, os graus e os campos exibidos.
 - Asiáticos: shounen, seinen, shoujo, josei, isekai, cultivo (xianxia), murim, caçadores e sistema, mecha. Shounen, seinen, shoujo e josei são públicos-alvo, não gêneros: o preset é só um ponto de partida.

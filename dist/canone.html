@@ -5,8 +5,8 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a1c;--card:#182528;--fg:#e4eeec;--mut:#9db1b3;--line:#2e4246;--ac:#63c7c4;--onac:#082022;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#101a1c;--card:#182528;--fg:#e4eeec;--mut:#9db1b3;--line:#2e4246;--ac:#63c7c4;--onac:#082022;color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding-block:16px 300px;padding-left:16px;padding-right:16px}
-h1{font:700 1.5rem Georgia,serif;margin:0}h2{font-size:1rem;margin:20px 0 8px}p{margin:6px 0}small,.mut{color:var(--mut)}
+main{max-width:640px;margin:auto;padding-block:8px 300px;padding-left:16px;padding-right:16px}
+h2{font-size:1rem;margin:20px 0 8px}p{margin:6px 0}small,.mut{color:var(--mut)}
 nav,.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:6px}
 button.on{background:var(--ac);color:var(--onac);border-color:var(--ac)}
@@ -24,15 +24,28 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 .tile img,.tile .ph,.up>img,.up>.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:2rem;color:var(--mut)}
 .up>img,.up>.ph{width:140px;height:140px;margin:0 auto}.up .row{justify-content:center}
 .file{position:relative;display:inline-block;margin:0;font-size:1rem;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 14px}.file input{position:absolute;inset:0;opacity:0;padding:0}.file:focus-within{outline:2px solid var(--ac)}
-.edit{font-size:.8rem;padding:4px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}header>div{min-width:0;overflow-wrap:anywhere}#lib{flex:none}
+.edit{font-size:.8rem;padding:4px}header{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:10;background:var(--bg);padding:8px 0}header button{flex:none}#now{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .erro{border-color:#d6453d;border-width:2px}.warn{border-color:var(--warn);border-width:2px}.warn b{color:var(--warn)}
-#ed{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px}
-#back,#tx{font:18px/1.9 Georgia,serif;padding:10px;margin:0;white-space:pre-wrap;overflow-wrap:break-word;letter-spacing:normal;box-sizing:border-box;width:100%}
-#back{position:absolute;inset:0;color:transparent;pointer-events:none}
-#tx{position:relative;display:block;background:transparent;border:0;resize:none;overflow:hidden;min-height:45vh}
+:root{--gut:2.6rem}
+html.edit,html.edit body{overflow:hidden}html.edit main{padding-bottom:0}
+#ed{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:6px;height:60vh}
+#ed::before{content:'';position:absolute;left:var(--gut);top:0;bottom:0;width:1px;background:var(--line)}
+#back,#tx,#mir{font:18px/34px Georgia,serif;padding:10px 10px 10px calc(var(--gut) + 8px);margin:0;white-space:pre-wrap;overflow-wrap:break-word;letter-spacing:normal;box-sizing:border-box;width:100%}
+#back{position:absolute;left:0;top:0;counter-reset:ln;color:transparent;pointer-events:none;will-change:transform}
+.ln{position:relative}.ln::after{content:'\200b'}
+.ln::before{counter-increment:ln;content:counter(ln);position:absolute;left:calc(-1*var(--gut) - 8px);width:calc(var(--gut) - 6px);text-align:right;color:var(--mut);font:.7em/34px system-ui,sans-serif}
+#mir{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none}
+#tx{position:absolute;inset:0;height:100%;display:block;background:transparent;border:0;border-radius:0;resize:none;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;padding-bottom:var(--padb,40vh)}
+#tx::-webkit-scrollbar{display:none}
 #back span{border-radius:3px;background:color-mix(in srgb,var(--c,transparent) 55%,transparent)}#back .fl{box-shadow:0 4px 0 var(--flash)}#back .wr{box-shadow:0 3px 0 var(--warn)}#back .er{box-shadow:0 3px 0 #d6453d}
-#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
-#bar button{flex:none;font-size:.85rem;padding:8px 10px}#bar .sw{box-shadow:inset 0 0 0 40px var(--c)}#bar .fix{position:sticky;left:0;z-index:1;display:flex;gap:6px;background:var(--card);padding-right:4px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:6px;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
+#bar .r1{display:flex;gap:6px;align-items:center}#bar .r2{display:flex;gap:6px;overflow-x:auto}
+#bar button{flex:none;font-size:.85rem;padding:8px 10px;white-space:nowrap}#bar .sw{box-shadow:inset 0 0 0 40px var(--c)}
+#cnt{flex:1;min-width:0;text-align:center;font-size:.8rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;max-width:560px;bottom:120px;background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:8px;z-index:12;font-size:.9rem}
+#menu{position:fixed;inset:0;z-index:15;background:#0008}
+#menu .panel{background:var(--card);max-width:640px;margin:0 auto;padding:12px 16px 16px;border-radius:0 0 10px 10px;max-height:90%;overflow:auto;box-sizing:border-box}
+#menu nav{margin-top:0}.co{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.co.cur{font-weight:700;color:var(--ac)}button:disabled{opacity:.35}
 .inv{display:flex;gap:8px;align-items:center;min-height:44px}.inv .chk{flex:1;min-width:0;margin:0}.inv button{flex:none;padding:6px 12px}
 #pop{position:fixed;inset:0;z-index:20;background:#0009;display:flex;align-items:center;justify-content:center;padding:24px}
 #pop>div{background:var(--card);color:var(--fg);border-radius:10px;padding:16px;width:100%;max-width:320px;max-height:100%;overflow:auto}
@@ -41,11 +54,11 @@ label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 </style>
 <main>
-<header><div><h1>Cânone Vivo</h1><small id="now"></small></div><button data-tab="Histórias" id="lib">▦ Histórias</button></header>
+<header><button data-tab="Histórias" id="lib">▦ Histórias</button><small id="now"></small><button data-act="menu" id="menubtn" aria-haspopup="dialog" aria-expanded="false">☰ Menu</button></header>
 <p id="full" class="card erro" role="alert" hidden>Não foi possível salvar: o armazenamento pode estar cheio. Salve um backup antes de fechar.</p>
 <p id="broken" class="card erro" role="alert" hidden></p>
-<nav id="nav"></nav><div id="view"></div>
-</main><div id="pop" hidden></div><div id="bar" hidden></div><div id="sheet" hidden></div>
+<div id="view"></div>
+</main><div id="menu" data-act="menuclose" hidden></div><p id="note" class="toast" role="status" hidden></p><div id="pop" hidden></div><div id="bar" hidden></div><div id="sheet" hidden></div>
 <script>
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function findAll(text,term){const out=[],t=term.trim();if(!t)return out;
@@ -265,8 +278,8 @@ const save=(keep,later)=>{if(keep!==true)dirty=true;L.list[L.cur].D=D;if(store&&
 window.flushNow=()=>{if(timer)flush()};
 addEventListener('pagehide',window.flushNow);document.addEventListener('visibilitychange',window.flushNow);
 if(store)flush();
-function switchStory(i){L.cur=i;D=L.list[i].D;rev=null;dirty=false;openChar=null;openStory=null;sec='Personagens';caret=[0,0];save(true)}
-let tab='Escrever',a=null,b=null,type='spend',editing=null,note='';
+function switchStory(i){edScroll=0;L.cur=i;D=L.list[i].D;rev=null;dirty=false;openChar=null;openStory=null;sec='Personagens';caret=[0,0];save(true)}
+let tab='Escrever',a=null,b=null,type='spend',editing=null,note='',menuOpen=false,edScroll=0,barH=0,toastT=0;
 const $=s=>document.querySelector(s),h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let sug=null;
 const reviewed=()=>!!rev&&!dirty&&rev.id===D.chapters[D.cur].id;
@@ -291,20 +304,33 @@ const attrsBox=(c,i)=>`<label>Atributos (livres, só para consulta)</label>${c.a
 function people(f,kind){const foe=kind==='monstro',c=D.chars[openChar];
  if(!c||(c.kind==='monstro')!==foe)return`<h2>${h(foe?cap(V.foes):'Personagens')}</h2><div class="grid">`+D.chars.map((c,i)=>(c.kind==='monstro')===foe?`<div class="cell"><button class="tile" data-act="openc" data-i="${i}">${pic(c.img,c.name)}<span>${h(c.name||'(sem nome)')}</span></button></div>`:'').join('')+`<div class="cell"><button class="tile" data-act="addc" data-kind="${kind}"><span class="ph">+</span><span>Adicionar</span></button></div></div>`;
  const i=openChar;return`<button data-act="charback">‹ ${foe?'Todos: '+h(V.foes):'Todos os personagens'}</button><p class="mut">Os valores são o estado no início da história.</p>`+`<div class="card">${upload('char',i,c.img)}${f(c,'name','Nome',i,'chars')}${f(c,'alias','Apelidos (separe por vírgula)',i,'chars')}${area(c,'desc','Descrição (opcional)',i,'chars')}${levelField(c,'level',cap(V.level),i,'chars')}${f(c,'group',h(cap(V.group)),i,'chars')}${V.body?f(c,'hp',h(cap(V.hp))+': valor inicial',i,'chars')+f(c,'hpmax',h(cap(V.hp))+': máximo',i,'chars'):''}${V.combat?f(c,'atk','Ataque (atk)',i,'chars')+f(c,'def','Defesa (def)',i,'chars')+f(c,'spd','Velocidade (spd)',i,'chars'):''}${f(c,'energy',h(cap(V.energy))+': valor inicial',i,'chars')}${f(c,'max',h(cap(V.energy))+': máximo',i,'chars')}${attrsBox(c,i)}${picker(c,i)}${bag(c,i)}${f(c,'injury',h(cap(V.injury))+': situação inicial',i,'chars')}${f(c,'block','Palavras bloqueadas por essa situação (inclua variações: correr, correu)',i,'chars')}<div class="row"><button data-del="chars" data-i="${i}">Excluir ${foe?h(V.foe):'personagem'}</button></div></div>`}
-function render(){vocab();$('#now').textContent=(L.list[L.cur].title||'(sem título)')+(V.id==='geral'?'':' · '+V.name);$('#full').hidden=!failed;$('#nav').innerHTML=['Escrever','Fichas','Relatório','Backup'].map(n=>`<button class="${n===tab?'on':''}" data-tab="${n}">${n}</button>`).join('');
+function renderMenu(){const m=$('#menu'),ch=D.chapters[D.cur];m.hidden=!menuOpen;$('#menubtn').setAttribute('aria-expanded',String(menuOpen));if(!menuOpen){m.innerHTML='';return}
+ m.innerHTML=`<div class="panel" role="dialog" aria-label="Menu"><nav id="nav">${['Escrever','Fichas','Relatório','Backup'].map(n=>`<button class="${n===tab?'on':''}" data-tab="${n}">${n}</button>`).join('')}</nav><h2>Capítulo</h2><label for="cap">Capítulo aberto</label><select id="cap">${D.chapters.map((c,i)=>`<option value="${i}" ${i===D.cur?'selected':''}>${i+1}. ${h(c.title)}</option>`).join('')}</select><label for="title">Título</label><input id="title" value="${h(ch.title)}"><details><summary>Descrição do capítulo (opcional)</summary><textarea id="cdesc" rows="3" aria-label="Descrição do capítulo">${h(ch.desc)}</textarea></details>${D.chapters.length>1?`<h2>Ordem dos capítulos</h2><p class="mut">A revisão segue esta ordem: o estado de um capítulo passa para o seguinte.</p>${D.chapters.map((c,i)=>`<div class="inv"><span class="co ${i===D.cur?'cur':''}">${i+1}. ${h(c.title)}</span><button data-act="movecap" data-i="${i}" data-dir="-1" ${i?'':'disabled'} aria-label="Subir o capítulo ${h(c.title)}">▲</button><button data-act="movecap" data-i="${i}" data-dir="1" ${i<D.chapters.length-1?'':'disabled'} aria-label="Descer o capítulo ${h(c.title)}">▼</button></div>`).join('')}`:''}<div class="row">${D.chapters.length>1?'<button data-act="delcap">Excluir capítulo</button>':''}<button class="on" data-act="menuclose">Fechar</button></div></div>`}
+function toast(m){const n=$('#note');if(!n)return;n.textContent=m;n.hidden=!m;clearTimeout(toastT);if(m)toastT=setTimeout(()=>{n.hidden=true},4500)}
+const updateCount=()=>{const c=$('#cnt');if(c)c.textContent=D.text.length.toLocaleString('pt-BR')+' car.'};
+const syncBack=()=>{const t=$('#tx'),k=$('#back');if(t&&k)k.style.transform=`translateY(${-t.scrollTop}px)`};
+// o campo de texto ocupa a tela, menos o cabeçalho e o rodapé
+function layout(){const ed=$('#ed'),bar=$('#bar');if(bar&&!bar.hidden&&bar.offsetHeight)barH=bar.offsetHeight;const n=$('#note');if(n)n.style.bottom=(barH+10)+'px';if(!ed)return;
+ const vv=window.visualViewport,vh=Math.min(innerHeight,vv?vv.height:innerHeight),top=ed.getBoundingClientRect().top+scrollY,hh=Math.max(160,Math.floor(vh-top-barH-10));ed.style.height=hh+'px';ed.style.setProperty('--padb',Math.floor(hh/2)+'px')}
+// rola o campo para deixar a linha do cursor (ou de pos) na altura f do campo
+function center(pos,f=.5){const t=$('#tx'),m=$('#mir');if(!t||!m)return;m.style.width=t.clientWidth+'px';m.textContent=t.value.slice(0,pos??t.selectionEnd);const k=document.createElement('span');k.textContent='\u200b';m.appendChild(k);
+ t.scrollTop=Math.max(0,k.offsetTop-(t.clientHeight-34)*f);edScroll=t.scrollTop;syncBack()}
+function mentionsHtml(){const ch=D.chapters[D.cur],open=mentions(D.text,D.chars,D.rules,D.syn).filter(x=>!D.marks.some(m=>m.s<x.e&&m.e>x.s)&&!ch.flash.some(m=>m.s<x.e&&m.e>x.s));if(!open.length)return'';
+ const nm=id=>D.chars.find(c=>c.id===id)?.name,rn=id=>D.rules.find(r=>r.id===id)?.term;
+ return`<h2>Sem marcação: ${h(V.attacks)} no texto</h2>`+open.map(x=>`<div class="card"><b>${h(rn(x.rule))}</b><p>${x.char?h(nm(x.char))+(x.sure?'':' (sugestão, confira)'):'Personagem não identificado'}<br><small>${h(snippet(D.text,x.s,x.e))}</small></p><button data-quick="${x.s},${x.e}">Revisar e marcar</button></div>`).join('')}
+function render(){vocab();$('#now').textContent=(L.list[L.cur].title||'(sem título)')+(V.id==='geral'?'':' · '+V.name);$('#full').hidden=!failed;renderMenu();
  const v=$('#view');
  const ch=D.chapters[D.cur];
  if(tab==='Histórias')v.innerHTML=library();
- if(tab==='Escrever'){v.innerHTML=`<label for="cap">Capítulo</label><select id="cap">${D.chapters.map((c,i)=>`<option value="${i}" ${i===D.cur?'selected':''}>${i+1}. ${h(c.title)}</option>`).join('')}</select><label for="title">Título</label><input id="title" value="${h(ch.title)}"><details><summary>Descrição do capítulo (opcional)</summary><textarea id="cdesc" rows="3" aria-label="Descrição do capítulo">${h(ch.desc)}</textarea></details><div class="row"><button class="on" data-act="review">Salvar e revisar</button><button data-act="newcap">Novo capítulo</button>${D.chapters.length>1?'<button data-act="delcap">Excluir capítulo</button>':''}</div><p class="mut" id="note" aria-live="polite">${h(note)}</p><div id="ed"><div id="back" aria-hidden="true"></div><textarea id="tx" aria-label="Texto do capítulo" placeholder="Escreva aqui">${h(ch.text)}</textarea></div><div id="under"></div><div class="row"><button data-act="blank">Começar do zero</button><button data-act="demo">Restaurar exemplo</button></div>`;
-  paint();under()}
- if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">O backup inclui todas as histórias e imagens. Salve o arquivo fora do app, como em Downloads ou no Drive: desinstalar o app apaga os dados internos.</p><div class="row"><button class="on" data-act="exportfile">Salvar backup em arquivo</button><button data-act="export">Copiar como texto</button></div><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><div class="row"><label class="file">Escolher arquivo de backup<input type="file" id="infile"></label></div><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Importar backup</button></div><p id="imsg" class="mut"></p>`;
+ if(tab==='Escrever'){v.innerHTML=`<div id="ed"><div id="back" aria-hidden="true"></div><textarea id="tx" aria-label="Texto do capítulo" placeholder="Escreva aqui">${h(ch.text)}</textarea><div id="mir" aria-hidden="true"></div></div>`;paint()}
+ if(tab==='Backup')v.innerHTML=`<h2>Exportar</h2><p class="mut">O backup inclui todas as histórias e imagens. Salve o arquivo fora do app, como em Downloads ou no Drive: desinstalar o app apaga os dados internos.</p><div class="row"><button class="on" data-act="exportfile">Salvar backup em arquivo</button><button data-act="export">Copiar como texto</button></div><p id="msg" class="mut"></p><textarea id="out" rows="5" readonly aria-label="Backup"></textarea><h2>Importar</h2><div class="row"><label class="file">Escolher arquivo de backup<input type="file" id="infile"></label></div><textarea id="in" rows="5" aria-label="Backup para importar" placeholder="Cole o backup aqui"></textarea><div class="row"><button data-act="import">Importar backup</button></div><p id="imsg" class="mut"></p><h2>Esta história</h2><p class="mut">Apaga o conteúdo da história aberta, sem tocar nas outras.</p><div class="row"><button data-act="blank">Começar do zero</button><button data-act="demo">Restaurar exemplo</button></div>`;
  if(tab==='Fichas'){const f=(o,k,l,i,w)=>`<label for="${w}${i}${k}">${l}</label><input id="${w}${i}${k}" data-w="${w}" data-i="${i}" data-k="${k}" value="${h(o[k])}">`;
   const part={'Personagens':()=>people(f,'pessoa'),'Monstros':()=>people(f,'monstro'),'Ataques':()=>`<h2>Regras de ${h(V.attacks)}</h2>`+D.rules.map((r,i)=>`<div class="card">${f(r,'term',h(cap(V.attack)),i,'rules')}${levelField(r,'level',cap(V.level)+': mínimo exigido (vazio = livre)',i,'rules')}${f(r,'cost','Custo de '+h(V.energy),i,'rules')}${area(r,'desc','Descrição (opcional)',i,'rules')}<div class="row"><button data-del="rules" data-i="${i}">Excluir regra</button></div></div>`).join('')+'<button data-act="addr">Adicionar '+h(V.attack)+'</button>','Itens':()=>'<h2>Lista de itens</h2>'+D.items.map((x,i)=>`<div class="card">${f(x,'name','Item',i,'items')}${sel(x,'func','Função',i,[['','Nenhuma'],['cura','Recupera '+h(V.hp)],['atk','Boost de ataque'],['def','Boost de defesa'],['spd','Boost de velocidade'],['energia','Recupera '+h(V.energy)]].filter(([k])=>k===(x.func||'')||(k==='cura'?V.body:['atk','def','spd'].includes(k)?V.combat:true)))}${f(x,'points','Pontos da função',i,'items')}${sel(x,'consume','Gasta uma unidade ao usar?',i,[['','Não (equipamento)'],['sim','Sim (consumível)']])}${levelField(x,'level',cap(V.level)+': mínimo para usar (vazio = livre)',i,'items')}<label>${h(cap(V.attacks))} que o item concede a quem o tem</label>${D.rules.map(r=>`<label class="chk"><input type="checkbox" id="g${i}${r.id}" data-igrant="${r.id}" data-i="${i}" ${(x.attacks||[]).includes(r.id)?'checked':''}><span data-rn="${r.id}">${h(r.term||'(sem nome)')}</span></label>`).join('')||`<p class="mut">Cadastre primeiro na seção ${h(cap(V.attacks))}.</p>`}${area(x,'desc','Descrição (opcional)',i,'items')}<div class="row"><button data-del="items" data-i="${i}">Excluir item</button></div></div>`).join('')+'<button data-act="addi">Adicionar item</button>','Grupos':()=>`<h2>Quem não pode ${V.ban} quem</h2>`+'<p class="mut">A proibição vale em um sentido. Se for mútua, cadastre também o inverso.</p>'+D.bans.map((x,i)=>`<div class="card">${f(x,'from','Quem é de: '+h(V.group),i,'bans')}${f(x,'to','não pode '+V.ban+' quem é de',i,'bans')}${area(x,'desc','Descrição (opcional)',i,'bans')}<div class="row"><button data-del="bans" data-i="${i}">Excluir proibição</button></div></div>`).join('')+'<button data-act="addb">Adicionar proibição</button>','Sinônimos':()=>'<h2>Sinônimos</h2><p class="mut">Vale para palavras bloqueadas, ataques e itens. Inclua conjugações.</p>'+D.syn.map((x,i)=>`<div class="card">${f(x,'word','Palavra ou nome cadastrado',i,'syn')}${f(x,'alts','Variações (separe por vírgula)',i,'syn')}${sug&&sug.i===i?sugPanel():''}<div class="row"><button data-act="sug" data-i="${i}">Sugerir variações</button><button data-del="syn" data-i="${i}">Excluir</button></div></div>`).join('')+'<button data-act="adds">Adicionar sinônimo</button>'};
   v.innerHTML=`<div class="row sub">${Object.keys(part).map(n=>`<button class="${n===sec?'on':''}" data-sec="${n}">${n==='Monstros'?h(cap(V.foes)):n==='Ataques'?h(cap(V.attacks)):n==='Grupos'?h(cap(V.groups)):n}</button>`).join('')}</div>`+'<div id="secbody">'+part[sec]()+'</div>'}
  if(tab==='Relatório'&&!(rev&&rev.id===ch.id))v.innerHTML=`<h2>${D.cur+1}. ${h(ch.title)}</h2><p>Este capítulo ainda não foi revisado.</p><button class="on" data-act="review">Salvar e revisar</button>`;
  else if(tab==='Relatório'){const {r}=rev,open=r.alerts.filter(x=>!ch.done[x.key]),done=r.alerts.filter(x=>ch.done[x.key]);
-  v.innerHTML=(dirty?'<div class="card warn"><b>Houve mudanças depois desta revisão.</b><div class="row"><button class="on" data-act="review">Salvar e revisar</button></div></div>':'')+`<h2>${D.cur+1}. ${h(ch.title)}: alertas (${open.length})</h2>`+(open.map(x=>{const w=x.level!=='erro';return`<div class="card ${w?'warn':'erro'}"><b>${w?'Pode ser um erro':'Erro'}</b><p>${h(x.msg)}</p><small>“${h(x.quote)}”</small>${w?`<div class="row"><button data-act="fixed" data-n="${r.alerts.indexOf(x)}">Corrigido (era erro)</button><button data-act="ignore" data-n="${r.alerts.indexOf(x)}">Ignorar (contexto)</button></div>`:''}</div>`}).join('')||'<p>Nenhum alerta aberto. Isso não garante que o texto esteja sem erros.</p>')+(done.length?'<h2>Avaliados</h2>'+done.map(x=>`<div class="card"><small>${ch.done[x.key]==='fixed'?'Corrigido':'Ignorado'}: ${h(x.msg)}</small><div class="row"><button data-act="reopen" data-n="${r.alerts.indexOf(x)}">Reabrir</button></div></div>`).join(''):'')+(ch.flash.length?`<p class="mut">${ch.flash.length} trecho(s) em flashback não alteram o estado nem geram alertas.</p>`:'')+'<h2>Estado no fim deste capítulo</h2>'+r.state.map(s=>`<div class="card"><b>${h(s.c.name)}</b><p>${h(cap(V.level))}: ${h(String(s.level??'').trim()?(V.ranks[s.level-1]||s.level):'sem registro')}<br>${h(cap(V.energy))}: ${s.en}${s.max?'/'+s.max:''}<br>${V.body?`${h(cap(V.hp))}: ${s.hp}${s.hpmax?'/'+s.hpmax:''}<br>`:''}${V.combat?`Atk ${s.atk} · Def ${s.def} · Spd ${s.spd}<br>`:''}${h(cap(V.attacks))}: ${h(s.known.join(', ')||'nenhum registro')}<br>Itens: ${h(bagText(s.items)||'nenhum')}<br>${h(cap(V.injury))}: ${h(s.inj.map(i=>i.name).join(', ')||'nenhum')}</p></div>`).join('')+'<h2>Mudanças em ordem</h2>'+r.log.map(l=>`<p>${h(l.name)}: ${h(l.desc)}</p>`).join('')+'<h2>Revisão por IA</h2><p class="mut">O app não chama IA. Copie o pedido e cole no chat que preferir.</p><button class="on" data-act="copy">Copiar pedido para IA</button><p id="msg" class="mut"></p><textarea id="pr" rows="6" readonly hidden></textarea>'}
- sheet()}
+  v.innerHTML=(dirty?'<div class="card warn"><b>Houve mudanças depois desta revisão.</b><div class="row"><button class="on" data-act="review">Salvar e revisar</button></div></div>':'')+`<h2>${D.cur+1}. ${h(ch.title)}: alertas (${open.length})</h2>`+(open.map(x=>{const w=x.level!=='erro';return`<div class="card ${w?'warn':'erro'}"><b>${w?'Pode ser um erro':'Erro'}</b><p>${h(x.msg)}</p><small>“${h(x.quote)}”</small>${w?`<div class="row"><button data-act="fixed" data-n="${r.alerts.indexOf(x)}">Corrigido (era erro)</button><button data-act="ignore" data-n="${r.alerts.indexOf(x)}">Ignorar (contexto)</button></div>`:''}</div>`}).join('')||'<p>Nenhum alerta aberto. Isso não garante que o texto esteja sem erros.</p>')+mentionsHtml()+(done.length?'<h2>Avaliados</h2>'+done.map(x=>`<div class="card"><small>${ch.done[x.key]==='fixed'?'Corrigido':'Ignorado'}: ${h(x.msg)}</small><div class="row"><button data-act="reopen" data-n="${r.alerts.indexOf(x)}">Reabrir</button></div></div>`).join(''):'')+(ch.flash.length?`<p class="mut">${ch.flash.length} trecho(s) em flashback não alteram o estado nem geram alertas.</p>`:'')+'<h2>Estado no fim deste capítulo</h2>'+r.state.map(s=>`<div class="card"><b>${h(s.c.name)}</b><p>${h(cap(V.level))}: ${h(String(s.level??'').trim()?(V.ranks[s.level-1]||s.level):'sem registro')}<br>${h(cap(V.energy))}: ${s.en}${s.max?'/'+s.max:''}<br>${V.body?`${h(cap(V.hp))}: ${s.hp}${s.hpmax?'/'+s.hpmax:''}<br>`:''}${V.combat?`Atk ${s.atk} · Def ${s.def} · Spd ${s.spd}<br>`:''}${h(cap(V.attacks))}: ${h(s.known.join(', ')||'nenhum registro')}<br>Itens: ${h(bagText(s.items)||'nenhum')}<br>${h(cap(V.injury))}: ${h(s.inj.map(i=>i.name).join(', ')||'nenhum')}</p></div>`).join('')+'<h2>Mudanças em ordem</h2>'+r.log.map(l=>`<p>${h(l.name)}: ${h(l.desc)}</p>`).join('')+'<h2>Revisão por IA</h2><p class="mut">O app não chama IA. Copie o pedido e cole no chat que preferir.</p><button class="on" data-act="copy">Copiar pedido para IA</button><p id="msg" class="mut"></p><textarea id="pr" rows="6" readonly hidden></textarea>'}
+ sheet();document.documentElement.classList.toggle('edit',tab==='Escrever');if(tab==='Escrever')scrollTo(0,0);layout();{const t=$('#tx');if(t){t.scrollTop=edScroll;syncBack()}}if(note){toast(note);note=''}}
 const picker=(c,i)=>`<label>${h(cap(V.attacks))} na lista do personagem</label>${D.rules.map(r=>`<label class="chk"><input type="checkbox" id="k${i}${r.id}" data-known="${r.id}" data-i="${i}" ${c.known.includes(r.id)?'checked':''}><span data-rn="${r.id}">${h(r.term||'(sem nome)')}</span></label>`).join('')||`<p class="mut">Cadastre primeiro na seção ${h(cap(V.attacks))}.</p>`}${c.attacks?`<p class="mut">Sem regra correspondente: ${h(c.attacks)}. Crie a regra com o mesmo nome e marque aqui. <button data-act="dropold" data-i="${i}">Descartar</button></p>`:''}`;
 const bag=(c,i)=>`<label>Inventário inicial</label>${D.items.map(x=>`<div class="inv"><label class="chk"><input type="checkbox" id="h${i}${x.id}" data-has="${x.id}" data-i="${i}" ${c.has.includes(x.id)?'checked':''}><span data-rn="${x.id}">${h(x.name||'(sem nome)')}</span></label>${c.has.includes(x.id)?`<button data-act="qty" data-i="${i}" data-id="${x.id}" aria-label="Editar quantidade de ${h(x.name)}">x${h(c.qty?.[x.id]??1)} ▾</button>`:''}</div>`).join('')||'<p class="mut">Cadastre itens na seção Itens.</p>'}`;
 const sel=(o,k,l,i,opts)=>`<label for="s${i}${k}">${l}</label><select id="s${i}${k}" data-w="items" data-i="${i}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${(o[k]||'')===v?'selected':''}>${t}</option>`).join('')}</select>`;
@@ -315,28 +341,25 @@ const color=t=>`var(--${t})`;
 function paint(){const el=$('#back');if(!el)return;const ch=D.chapters[D.cur],t=ch.text,al=reviewed()?rev.r.alerts.filter(x=>!ch.done[x.key]):[];
  const mk=al.map(x=>{if(x.mark){const m=ch.marks.find(m=>m.s===x.pos);if(m)return{s:m.s,e:m.e,l:x.level}}const w=/^\S*/.exec(t.slice(x.pos))[0];return{s:x.pos,e:x.pos+(w.length||1),l:x.level}});
  const cuts=[...new Set([0,t.length,...[...ch.marks,...ch.flash,...mk].flatMap(x=>[x.s,x.e])])].filter(x=>x<=t.length).sort((x,y)=>x-y);
- el.innerHTML=cuts.slice(0,-1).map((p,i)=>{const q=cuts[i+1],cov=x=>x.s<=p&&x.e>=q,m=ch.marks.find(cov),f=ch.flash.some(cov),w=mk.filter(cov),cls=[f?'fl':'',w.some(x=>x.l==='erro')?'er':w.length?'wr':''].join(' ');
-  return`<span class="${cls}" ${m?`style="--c:${color(m.type)}" data-t="${m.type}"`:f?'style="--c:var(--flash)"':''}>${h(t.slice(p,q))}</span>`}).join('')+'\n';
- const x=$('#tx');x.style.height='auto';x.style.height=x.scrollHeight+2+'px'}
-function under(){const el=$('#under');if(!el)return;if(!reviewed()){el.innerHTML='<p class="mut">Os alertas aparecem quando você tocar em Salvar e revisar.</p>';return}const {r}=rev,ch=D.chapters[D.cur],al=r.alerts.filter(x=>!ch.done[x.key]),e=al.filter(x=>x.level==='erro').length;
- const open=mentions(D.text,D.chars,D.rules,D.syn).filter(x=>!D.marks.some(m=>m.s<x.e&&m.e>x.s)&&!ch.flash.some(m=>m.s<x.e&&m.e>x.s));
- const nm=id=>D.chars.find(c=>c.id===id)?.name,rn=id=>D.rules.find(r=>r.id===id)?.term;
- el.innerHTML=`<p><button data-tab="Relatório">${e} erro(s), ${al.length-e} possível(is). Ver relatório</button></p>`+(open.length?`<h2>Sem marcação: ${h(V.attacks)} no texto</h2>`+open.map(x=>`<div class="card"><b>${h(rn(x.rule))}</b><p>${x.char?h(nm(x.char))+(x.sure?'':' (sugestão, confira)'):'Personagem não identificado'}<br><small>${h(snippet(D.text,x.s,x.e))}</small></p><button data-quick="${x.s},${x.e}">Revisar e marcar</button></div>`).join(''):'')}
+ let out='<div class="ln">';
+ cuts.slice(0,-1).forEach((p,i)=>{const q=cuts[i+1],cov=x=>x.s<=p&&x.e>=q,m=ch.marks.find(cov),f=ch.flash.some(cov),w=mk.filter(cov),cls=[f?'fl':'',w.some(x=>x.l==='erro')?'er':w.length?'wr':''].join(' '),open=`<span class="${cls}" ${m?`style="--c:${color(m.type)}" data-t="${m.type}"`:f?'style="--c:var(--flash)"':''}>`;
+  t.slice(p,q).split('\n').forEach((part,k)=>{if(k)out+='</div><div class="ln">';if(part)out+=open+h(part)+'</span>'})});
+ el.innerHTML=out+'</div>';syncBack()}
 function toolbar(){const el=$('#bar');el.hidden=tab!=='Escrever'||!!a;if(el.hidden)return;
- el.innerHTML='<span class="fix"><button class="on" data-act="review">Salvar</button><button data-act="legend" aria-label="Legenda das cores">ⓘ</button></span><button data-act="editmark">Editar/remover</button>'+Object.entries(T).map(([t,n])=>`<button class="sw" style="--c:${color(t)}" data-new="${t}">${n}</button>`).join('')+'<button class="sw" style="--c:var(--flash)" data-act="flash">Flashback</button>'}
+ el.innerHTML='<div class="r1"><button class="on" data-act="review">Salvar</button><span id="cnt" title="Caracteres"></span><button data-act="newcap">＋ Capítulo</button><button data-act="legend" aria-label="Legenda das cores">ⓘ</button></div><div class="r2"><button data-act="editmark">Editar/remover</button>'+Object.entries(T).map(([t,n])=>`<button class="sw" style="--c:${color(t)}" data-new="${t}">${n}</button>`).join('')+'<button class="sw" style="--c:var(--flash)" data-act="flash">Flashback</button></div>';updateCount()}
 const HELP={attack:'um personagem usa algo da própria lista',damage:'o valor diminui',spend:'o valor diminui',gain:'o valor aumenta',level:'o personagem passa a ter outro grau',learn:'entra na lista do personagem a partir daqui',add:'recebe um item',remove:'perde um item',use:'usa um item',hurt:'passa a ter uma condição que bloqueia ações',heal:'deixa de ter a condição'};
 function legend(){vocab();const s=$('#sheet');s.hidden=false;$('#bar').hidden=true;s.innerHTML='<h2>Legenda</h2>'+Object.entries(T).map(([t,n])=>`<p><span class="m" style="background:${color(t)};padding:0 6px">${n}</span> ${HELP[t]}</p>`).join('')+'<p><span class="m" style="background:var(--flash);padding:0 6px">Flashback</span> trecho do passado: não altera o estado nem gera alertas</p><p>Linha vermelha: erro. Linha laranja: pode ser um erro.</p><button data-act="cancel">Fechar</button>'}
 // trecho selecionado ou palavra sob o cursor
 function range(){const t=D.text;let [s,e]=caret;if(s===e){while(s>0&&/[\p{L}\p{N}]/u.test(t[s-1]))s--;while(e<t.length&&/[\p{L}\p{N}]/u.test(t[e]))e++}
  while(s<e&&/\s/.test(t[s]))s++;while(e>s&&/\s/.test(t[e-1]))e--;return s<e?{s,e}:null}
-function say(m){note=m;const n=$('#note');if(n)n.textContent=m}
+function say(m){note='';toast(m)}
 function startMark(t,r){if(!r){say('Selecione um trecho ou deixe o cursor em uma palavra.');return}
  const i=D.marks.findIndex(m=>m.s<r.e&&m.e>r.s);clear();$('#tx')?.blur();
- if(i>=0){editing=i;a={s:D.marks[i].s,e:D.marks[i].e};type=D.marks[i].type;render();return}
+ if(i>=0){editing=i;a={s:D.marks[i].s,e:D.marks[i].e};type=D.marks[i].type;render();center(a.s,.25);return}
  type=t;a=r;let found='';
  if(t==='attack'){const x=mentions(D.text,D.chars,D.rules,D.syn).find(x=>x.s<a.e&&x.e>a.s);if(x)a={s:Math.min(a.s,x.s),e:Math.max(a.e,x.e)}}
  if(isItem(t))for(const it of D.items)for(const x of terms(it.name,D.syn))for(const [s,e] of findAll(D.text,x))if(!found&&s<a.e&&e>a.s){found=it.name;a={s:Math.min(a.s,s),e:Math.max(a.e,e)}}
- render();suggest();if(found)$('#val').value=found}
+ render();center(a.s,.25);suggest();if(found)$('#val').value=found}
 const verdictHtml=al=>al.length?al.map(q=>`<p>${q.level==='erro'?'✗':'?'} ${h(q.msg)}</p>`).join(''):'<p>✓ Pelas fichas e regras, pode usar.</p>';
 function candidate(){const r=D.rules.find(x=>x.id===$('#val').value);if(!r||!$('#who').value)return null;
  const c={s:a.s,e:a.e,type:'attack',value:r.term,rule:r.id,char:$('#who').value,target:$('#tgt').value},ms=resolve(D,D.marks.filter((m,i)=>i!==editing&&!D.chapters[D.cur].flash.some(f=>m.s>=f.s&&m.s<f.e))).marks;
@@ -366,14 +389,17 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data
  else if(['less','more','pick'].includes(d.act)){const x=$('#pq');x.value=d.act==='pick'?d.n:Math.min(999,Math.max(1,(+x.value||1)+(d.act==='more'?1:-1)));return}
  else if(d.act==='qtyno'){$('#pop').hidden=true;return}
  else if(d.act==='qtyok'){const p=$('#pop'),c=D.chars[p.dataset.i];c.qty={...c.qty,[p.dataset.id]:String(Math.min(999,Math.max(1,Math.floor(+$('#pq').value||1))))};p.hidden=true;save()}
- else if(d.tab){picked=null;openStory=null;if(d.tab!=='Fichas')openChar=null;sug=null;tab=d.tab;note='';clear()}
+ else if(d.act==='menu'){menuOpen=!menuOpen}
+ else if(d.act==='menuclose'){if(e.target!==t)return;menuOpen=false}
+ else if(d.tab){menuOpen=false;edScroll=0;picked=null;openStory=null;if(d.tab!=='Fichas')openChar=null;sug=null;tab=d.tab;note='';clear()}
  else if(d.new){startMark(d.new,range());return}
- else if(d.quick){const [x,y]=d.quick.split(',').map(Number);startMark('attack',{s:x,e:y});return}
+ else if(d.quick){const [x,y]=d.quick.split(',').map(Number);tab='Escrever';menuOpen=false;startMark('attack',{s:x,e:y});return}
  else if(d.act==='legend'){$('#tx')?.blur();legend();return}
  else if(d.act==='editmark'){const r=range(),m=r&&D.marks.find(m=>m.s<r.e&&m.e>r.s);if(m){startMark(m.type,r);return}
   const i=r?D.chapters[D.cur].flash.findIndex(f=>f.s<r.e&&f.e>r.s):-1;if(i<0){say('Coloque o cursor em uma palavra marcada.');return}D.chapters[D.cur].flash.splice(i,1);note='Flashback removido.';save()}
  else if(d.act==='flash'){const r=range();if(!r){say('Selecione o trecho do passado.');return}D.chapters[D.cur].flash.push(r);note='Flashback marcado.';save()}
- else if(d.act==='newcap'){D.chapters.push(newChapter('Capítulo '+(D.chapters.length+1)));D.cur=D.chapters.length-1;caret=[0,0];note='';clear();save()}
+ else if(d.act==='newcap'){edScroll=0;D.chapters.push(newChapter('Capítulo '+(D.chapters.length+1)));D.cur=D.chapters.length-1;caret=[0,0];note='';clear();save()}
+ else if(d.act==='movecap'){const i=+d.i,j=i+(+d.dir);if(j<0||j>=D.chapters.length)return;const open=D.chapters[D.cur];[D.chapters[i],D.chapters[j]]=[D.chapters[j],D.chapters[i]];D.cur=D.chapters.indexOf(open);rev=null;save()}
  else if(d.act==='delcap'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para excluir';return}D.chapters.splice(D.cur,1);D.cur=Math.max(0,D.cur-1);caret=[0,0];save()}
  else if(['fixed','ignore','reopen'].includes(d.act)){const x=rev.r.alerts[d.n],done=D.chapters[D.cur].done;if(d.act==='reopen')delete done[x.key];else done[x.key]=d.act;save(true)}
  else if(d.act==='export'){const x=$('#out');x.value=JSON.stringify(L);x.select();const fb=()=>$('#msg').textContent='Copie o texto selecionado.';try{navigator.clipboard.writeText(x.value).then(()=>$('#msg').textContent='Backup copiado.',fb)}catch(e){fb()}return}
@@ -391,7 +417,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sec],[data
   if(D.marks.some(m=>m.s<k.e&&m.e>k.s)){if(editing!=null)D.marks.splice(editing,0,{...k});$('#err').textContent='Esse trecho já tem uma marcação. Escolha outras palavras.';return}D.marks.push(k);if(!isItem(type))delete k.item;migrate(D);save();clear()}
  else if(d.act==='unmark'){D.marks.splice(editing,1);save();clear()}
  else if(d.act==='cancel')clear()
- else if(d.act==='blank'||d.act==='demo'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para apagar esta história';return}D=d.act==='demo'?prepare(demo()):blank();rev=null;openChar=null;save();note=''}
+ else if(d.act==='blank'||d.act==='demo'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Toque de novo para apagar esta história';return}D=d.act==='demo'?prepare(demo()):blank();rev=null;openChar=null;tab='Escrever';edScroll=0;save();note=''}
  else if(d.act==='addc'){openChar=D.chars.length;D.chars.push({id:'c'+Date.now(),img:'',name:d.kind==='monstro'?'Novo '+V.foe:'Novo personagem',kind:d.kind==='monstro'?'monstro':'pessoa',attrs:[],desc:'',hp:'100',hpmax:'100',atk:'10',def:'10',spd:'10',alias:'',attacks:'',known:[],has:[],level:'1',group:'',energy:'100',max:'100',items:'',injury:'',block:''});save()}
  else if(d.act==='addattr'){D.chars[d.i].attrs.push({name:'',value:''});save(true)}
  else if(d.act==='delattr'){D.chars[d.i].attrs.splice(+d.j,1);save(true)}
@@ -412,7 +438,7 @@ document.addEventListener('change',e=>{const t=e.target;if(sug&&t.dataset.form!=
  if(t.id==='style'||t.dataset.voc){const x=L.list[t.dataset.i],d=x.D;if(t.id==='style'){d.style=t.value;d.voc={};delete d.ranks}else if(t.dataset.voc==='ranks')d.ranks=t.value;else d.voc={...d.voc,[t.dataset.voc]:t.value};
   if(+t.dataset.i===L.cur)rev=null;save();if(t.id==='style')render();else{vocab();$('#now').textContent=(L.list[L.cur].title||'(sem título)')+(V.id==='geral'?'':' · '+V.name)}return}
  if(t.dataset.igrant){const it=D.items[t.dataset.i];it.attacks=(it.attacks||[]).filter(x=>x!==t.dataset.igrant);if(t.checked)it.attacks.push(t.dataset.igrant);save();return}
- if(t.id==='cap'){D.cur=+t.value;caret=[0,0];note='';clear();save(true);render();return}
+ if(t.id==='cap'){edScroll=0;D.cur=+t.value;caret=[0,0];note='';clear();save(true);render();return}
  if(t.id==='who'&&ruled(type))$('#val').innerHTML=options(t.value,$('#val').value);
  if(['who','val','tgt'].includes(t.id))live();
  if(t.dataset.has){const c=D.chars[t.dataset.i];c.has=c.has.filter(x=>x!==t.dataset.has);if(t.checked)c.has.push(t.dataset.has);save();render();document.getElementById(t.id)?.focus({preventScroll:true})}
@@ -430,12 +456,13 @@ document.addEventListener('change',e=>{if(e.target.id!=='infile'||!e.target.file
 document.addEventListener('input',e=>{if(e.target.id==='in')picked=null});
 document.addEventListener('selectionchange',()=>{const x=$('#tx');if(x&&document.activeElement===x)caret=[x.selectionStart,x.selectionEnd]});
 function typed(x){const ch=D.chapters[D.cur],old=ch.text,now=x.value,at=x.selectionEnd,m=remap(old,now,ch.marks,at),f=remap(old,now,ch.flash,at);
- ch.text=now;ch.marks=m.kept;ch.flash=f.kept;const was=reviewed();caret=[x.selectionStart,at];if(m.lost||f.lost)say(`${m.lost+f.lost} marcação(ões) removida(s) junto com o texto.`);save(false,true);paint();if(was)under()}
+ ch.text=now;ch.marks=m.kept;ch.flash=f.kept;const was=reviewed();caret=[x.selectionStart,at];if(m.lost||f.lost)say(`${m.lost+f.lost} marcação(ões) removida(s) junto com o texto.`);save(false,true);paint();updateCount();center()}
 document.addEventListener('input',e=>{if(e.target.id==='sdesc'){L.list[e.target.dataset.i].desc=e.target.value;save(true,true);return}if(e.target.id==='cdesc'){D.chapters[D.cur].desc=e.target.value;save(true,true);return}if(e.target.dataset.attr){D.chars[e.target.dataset.i].attrs[e.target.dataset.j][e.target.dataset.attr]=e.target.value;save(true,true);return}if(e.target.id==='stitle'){L.list[e.target.dataset.i].title=e.target.value;if(+e.target.dataset.i===L.cur)$('#now').textContent=e.target.value;save(true,true);return}if(e.target.id==='tx'){typed(e.target);return}if(e.target.id==='title'){D.chapters[D.cur].title=e.target.value;$('#cap').options[D.cur].textContent=`${D.cur+1}. ${e.target.value}`;save(false,true);return}
  const d=e.target.dataset;
  if(d.w){D[d.w][d.i][d.k]=e.target.value;if((d.w==='rules'&&d.k==='term')||(d.w==='items'&&d.k==='name'))document.querySelectorAll(`[data-rn="${D[d.w][d.i].id}"]`).forEach(x=>x.textContent=e.target.value||'(sem nome)');save(d.k==='desc',true)}});
-const vv=window.visualViewport;if(vv){const fix=()=>$('#bar').style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px';vv.addEventListener('resize',fix);vv.addEventListener('scroll',fix)}
-window.addEventListener('resize',paint);
+const vv=window.visualViewport;if(vv){const fix=()=>{$('#bar').style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px';layout()};vv.addEventListener('resize',()=>{fix();if(document.activeElement?.id==='tx')center()});vv.addEventListener('scroll',fix)}
+window.addEventListener('resize',()=>{layout();if(document.activeElement?.id==='tx')center()});
+document.addEventListener('scroll',e=>{if(e.target.id==='tx'){edScroll=e.target.scrollTop;syncBack()}},true);
 if(broken.length){const x=$('#broken');x.hidden=false;x.textContent=`Não consegui ler ${broken.length} arquivo(s) salvo(s): ${broken.join(', ')}. Eles não foram apagados. Se faltar algo, importe um backup.`}
 render();
 </script>

@@ -9,8 +9,12 @@ URL=f'http://127.0.0.1:{srv.server_port}/index.html'
 from playwright.sync_api import sync_playwright
 def sel(g,word,nth=0):
     g.evaluate("""([w,n])=>{const x=document.querySelector('#tx');let i=-1;for(let k=0;k<=n;k++)i=x.value.indexOf(w,i+1);x.focus();x.setSelectionRange(i,i+w.length);document.dispatchEvent(new Event('selectionchange'))}""",[word,nth])
+def menu(g):
+    if not g.is_visible('#menu .panel'):g.click('#menubtn')
+def go(g,n):
+    menu(g);g.click(f'#menu nav [data-tab="{n}"]')
 def tab(g,n):
-    g.click(f'nav [data-tab="{n}"]')
+    menu(g);g.click(f'#menu nav [data-tab="{n}"]')
     if n=='Relatório' and g.locator('#view [data-act=review]').count():g.locator('#view [data-act=review]').click()
 def sec(g,n):g.click(f'[data-sec="{n}"]')
 def view(g):return g.inner_text('#view')
@@ -44,12 +48,12 @@ with sync_playwright() as p:
     tab(g,'Escrever');g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/ed.png')
     # backup e restauração
     tab(g,'Backup');g.click('[data-act=export]');bk=g.input_value('#out')
-    tab(g,'Escrever');g.click('[data-act=blank]');g.click('[data-act=blank]');assert g.input_value('#tx')==''
+    tab(g,'Backup');g.click('[data-act=blank]');g.click('[data-act=blank]');assert g.input_value('#tx')==''
     tab(g,'Backup');g.fill('#in','{"x":1}');g.click('[data-act=import]');assert 'não é um backup' in g.inner_text('#imsg')
-    g.fill('#in',bk);g.click('[data-act=import]');g.click('[data-act=import]');assert g.locator('#cap option').count()==2
+    g.fill('#in',bk);g.click('[data-act=import]');g.click('[data-act=import]');menu(g);assert g.locator('#cap option').count()==2
     # fichas: renomear item e excluir ataque continuam funcionando
     tab(g,'Fichas');sec(g,'Itens');g.fill('#items0name','lâmina');sec(g,'Ataques');g.locator('[data-del=rules]').first.click();tab(g,'Relatório');tab(g,'Escrever')
-    g.select_option('#cap','0');tab(g,'Relatório');assert 'perdeu lâmina' in view(g),view(g)
+    menu(g);g.select_option('#cap','0');tab(g,'Relatório');assert 'perdeu lâmina' in view(g),view(g)
     assert g.evaluate('document.documentElement.scrollWidth')<=390
     # dados da versão anterior viram capítulo 1
     g.evaluate("localStorage.clear();localStorage.setItem('canone',JSON.stringify({text:'texto antigo',marks:[],chars:[],rules:[],bans:[]}))");g.reload();assert g.input_value('#tx')=='texto antigo'
@@ -65,17 +69,17 @@ with sync_playwright() as p:
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
     g.goto(URL);g.evaluate("window.n=0;const o=story;story=(...a)=>{n++;return o(...a)};0")
-    assert g.locator('#back .er,#back .wr').count()==0 and 'quando você tocar' in g.inner_text('#under')
+    assert g.locator('#back .er,#back .wr').count()==0
     g.click('#tx');g.keyboard.type(' mais texto');assert g.evaluate('n')==0
     g.click('#bar [data-act=review]');assert g.evaluate('n')==1 and 'precisa de 40' in view(g)
-    g.click('nav [data-tab="Escrever"]');assert g.locator('#back .er').count()>0
+    go(g,'Escrever');assert g.locator('#back .er').count()>0
     g.click('#tx');g.keyboard.type('a');assert g.locator('#back .er,#back .wr').count()==0 and g.evaluate('n')==1
-    g.click('nav [data-tab="Relatório"]');assert 'Houve mudanças' in view(g) and g.evaluate('n')==1
-    g.click('nav [data-tab="Fichas"]');assert g.locator('#items0name').count()==0 and g.locator('#chars0name').count()==0 and g.locator('.tile').count()==3;g.locator('.tile').first.click();assert g.locator('#chars0name').count()==1
+    go(g,'Relatório');assert 'Houve mudanças' in view(g) and g.evaluate('n')==1
+    go(g,'Fichas');assert g.locator('#items0name').count()==0 and g.locator('#chars0name').count()==0 and g.locator('.tile').count()==3;g.locator('.tile').first.click();assert g.locator('#chars0name').count()==1
     assert g.locator('[data-qty]').count()==0
     q=g.locator('[data-act=qty]').first;box=q.bounding_box();assert box['x']>250,box;q.click()
     g.click('[data-act=more]');g.click('[data-act=more]');assert g.input_value('#pq')=='3';g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/pop.png');g.click('[data-act=qtyok]')
-    assert 'x3' in q.inner_text();g.reload();g.click('nav [data-tab="Fichas"]');g.locator('.tile').first.click();assert 'x3' in q.inner_text()
+    assert 'x3' in q.inner_text();g.reload();go(g,'Fichas');g.locator('.tile').first.click();assert 'x3' in q.inner_text()
     q.click();g.click('[data-act=pick][data-n="10"]');g.click('[data-act=qtyno]');assert 'x3' in q.inner_text()
     g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/fichas.png')
     for n in ['Ataques','Itens','Grupos','Sinônimos','Personagens']:
@@ -122,12 +126,12 @@ with sync_playwright() as p:
     g.evaluate("localStorage.clear();0");g.fill('#tx','gravado em arquivo');g.wait_for_timeout(700);assert any('gravado em arquivo' in v for v in files().values())
     g.fill('#tx','antes de fechar');g.reload();assert g.input_value('#tx')=='antes de fechar'
     assert g.evaluate("localStorage.getItem('canone-lib')") is None
-    g.click('nav [data-tab="Backup"]');g.click('[data-act=exportfile]');name,text=g.evaluate('window.exported');assert name.endswith('.json') and 'antes de fechar' in text and 'salvo' in g.inner_text('#msg')
+    go(g,'Backup');g.click('[data-act=exportfile]');name,text=g.evaluate('window.exported');assert name.endswith('.json') and 'antes de fechar' in text and 'salvo' in g.inner_text('#msg')
     g.set_input_files('#infile',{'name':'b.json','mimeType':'application/json','buffer':text.replace('antes de fechar','do arquivo').encode()});g.wait_for_function("document.querySelector('#imsg').textContent.includes('lido')")
     g.click('[data-act=import]');g.click('[data-act=import]');assert g.input_value('#tx')=='do arquivo' and len([n for n in files() if n.startswith('story-')])==1
     assert not err,err;print('arquivos na interface ok');b.close()
     # navegador comum: backup baixado como arquivo
-    b=p.chromium.launch();g=b.new_page(accept_downloads=True);g.goto(URL);g.click('nav [data-tab="Backup"]')
+    b=p.chromium.launch();g=b.new_page(accept_downloads=True);g.goto(URL);go(g,'Backup')
     with g.expect_download() as d: g.click('[data-act=exportfile]')
     assert d.value.suggested_filename.startswith('canone-backup-');print('download ok');b.close()
 
@@ -168,8 +172,35 @@ with sync_playwright() as p:
     sec(g,'Ataques');g.fill('#rules0desc','Fogo.');assert g.input_value('#rules0desc')=='Fogo.'
     g.locator('[data-del=rules]').first.click();sec(g,'Itens');assert g.locator('[data-igrant][data-i="0"]').count()==1 and not g.locator('[data-igrant]').first.is_checked()
     # descrições da história e do capítulo
-    g.click('#lib');g.locator('[data-act=editstory]').first.click();g.fill('#sdesc','Sobre a história.');g.click('.card [data-act=open]');g.click('summary');g.fill('#cdesc','Sobre o capítulo.');g.reload()
-    g.click('#lib');g.locator('[data-act=editstory]').first.click();assert g.input_value('#sdesc')=='Sobre a história.';g.click('.card [data-act=open]');g.click('summary');assert g.input_value('#cdesc')=='Sobre o capítulo.'
+    g.click('#lib');g.locator('[data-act=editstory]').first.click();g.fill('#sdesc','Sobre a história.');g.click('.card [data-act=open]');menu(g);g.click('#menu summary');g.fill('#cdesc','Sobre o capítulo.');g.reload()
+    g.click('#lib');g.locator('[data-act=editstory]').first.click();assert g.input_value('#sdesc')=='Sobre a história.';g.click('.card [data-act=open]');menu(g);g.click('#menu summary');assert g.input_value('#cdesc')=='Sobre o capítulo.';g.click('#menu .panel [data-act=menuclose]')
     g.click('#lib');g.locator('[data-act=editstory]').first.click();g.select_option('#style','fantasia');g.click('.card [data-act=open]');tab(g,'Fichas');g.locator('.tile').first.click();assert g.locator('#chars0atk').count()==0 and g.locator('[data-attr=name]').count()==1
     g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/attrs.png',full_page=True)
     assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('monstros, atributos e descrições ok');b.close()
+# layout de escrita: cabeçalho, campo na altura da tela, linhas, contador, centralização e ordem dos capítulos
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);g.evaluate("localStorage.clear();0");g.reload()
+    l,m=g.locator('#lib').bounding_box(),g.locator('#menubtn').bounding_box();assert l['x']<m['x'] and l['y']<60 and m['y']<60,(l,m)
+    assert g.locator('#view [data-act=blank]').count()==0 and g.locator('#view [data-act=review]').count()==0 and g.locator('#view #cap').count()==0
+    ed=g.locator('#ed').bounding_box();bar=g.locator('#bar').bounding_box();assert ed['height']>350 and 0<=bar['y']-(ed['y']+ed['height'])<20,(ed,bar)
+    assert g.locator('#bar [data-act=review]').count()==1 and g.locator('#bar [data-act=newcap]').count()==1
+    go(g,'Backup');g.click('[data-act=blank]');g.click('[data-act=blank]')
+    txt='\n'.join(f'linha {i}' for i in range(1,81));g.click('#tx');g.fill('#tx',txt)
+    assert g.locator('#back .ln').count()==80 and g.inner_text('#cnt')==f'{len(txt):,}'.replace(',','.')+' car.',g.inner_text('#cnt')
+    tops=g.evaluate("[...document.querySelectorAll('#back .ln')].slice(0,3).map(x=>x.offsetTop)");assert tops[1]-tops[0]==34 and tops[2]-tops[1]==34,tops
+    off=g.evaluate("(()=>{const t=document.querySelector('#tx'),m=document.querySelector('#mir');m.style.width=t.clientWidth+'px';m.textContent=t.value.slice(0,t.selectionEnd);const k=document.createElement('span');k.textContent='\\u200b';m.appendChild(k);return k.offsetTop-t.scrollTop+17-t.clientHeight/2})()")
+    assert abs(off)<20 and g.evaluate("document.querySelector('#tx').scrollTop")>0,off
+    assert abs(g.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('#back')).transform).f+document.querySelector('#tx').scrollTop"))<1
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/write.png')
+    g.fill('#tx','um');g.click('#bar [data-act=newcap]');g.fill('#tx','dois');g.click('#bar [data-act=newcap]');g.fill('#tx','tres')
+    menu(g);titles=lambda:g.locator('#menu .co').all_inner_texts();t0=titles();assert len(t0)==3,t0
+    assert g.locator('[data-act=movecap][data-i="0"][data-dir="-1"]').is_disabled() and g.locator('[data-act=movecap][data-i="2"][data-dir="1"]').is_disabled()
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/menu2.png')
+    g.click('[data-act=movecap][data-i="2"][data-dir="-1"]');t1=titles();assert [x.split('. ',1)[1] for x in t1]==[t0[0].split('. ',1)[1],t0[2].split('. ',1)[1],t0[1].split('. ',1)[1]],(t0,t1)
+    assert g.input_value('#cap')=='1' and g.inner_text('#menu .co.cur')==t1[1]
+    g.click('#menu .panel [data-act=menuclose]');assert g.input_value('#tx')=='tres'
+    go(g,'Relatório');assert 'ainda não foi revisado' in view(g)
+    g.reload();menu(g);assert titles()==t1 and g.input_value('#cap')=='1'
+    g.click('#menu .panel [data-act=menuclose]');assert g.input_value('#tx')=='tres'
+    assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('layout de escrita e ordem dos capítulos ok');b.close()
