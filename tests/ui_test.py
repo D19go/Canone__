@@ -150,3 +150,26 @@ with sync_playwright() as p:
     g.click('#lib');g.locator('[data-act=editstory]').last.click();g.click('summary');g.fill('#v-energy','ânimo<b>');g.fill('#v-level','laço');assert g.locator('#v-level').is_visible()
     g.click('.card [data-act=open]');assert 'Gasta ânimob' in g.inner_text('#bar')
     assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('estilos na interface ok');b.close()
+
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':390,'height':800});err=[];g.on('pageerror',lambda e:err.append(str(e)))
+    g.goto(URL);g.evaluate("localStorage.clear();0");g.reload()
+    tab(g,'Fichas');g.locator('.tile').first.click();assert g.locator('#chars0atk').count()==1
+    assert '${' not in g.inner_text('#view') and g.locator('#chars0level').count()==1
+    g.fill('#chars0desc','Um aventureiro.');g.click('[data-act=addattr]');g.fill('[data-attr=name]','Força');g.fill('[data-attr=value]','12')
+    g.click('[data-act=charback]');sec(g,'Monstros');assert g.locator('.tile').count()==1
+    g.click('[data-act=addc]');assert 'Novo monstro' in g.input_value('#chars2name') and g.locator('#chars2name').count()==1
+    g.fill('#chars2name','Goblin');g.click('[data-act=charback]');assert g.locator('.tile').count()==2;sec(g,'Personagens');assert g.locator('.tile:has-text("Goblin")').count()==0
+    # atributos e descrição persistem; atk só no RPG
+    g.reload();tab(g,'Fichas');g.locator('.tile').first.click();assert g.input_value('#chars0desc')=='Um aventureiro.' and g.input_value('[data-attr=value]')=='12'
+    # item concede ataque
+    sec(g,'Itens');g.click('[data-act=addi]');g.fill('#items0name','Cajado');g.fill('#items0desc','Antigo.');g.locator('[data-igrant]').first.check();g.reload()
+    tab(g,'Fichas');sec(g,'Itens');assert g.locator('[data-igrant]').first.is_checked() and g.input_value('#items0desc')=='Antigo.'
+    sec(g,'Ataques');g.fill('#rules0desc','Fogo.');assert g.input_value('#rules0desc')=='Fogo.'
+    g.locator('[data-del=rules]').first.click();sec(g,'Itens');assert g.locator('[data-igrant][data-i="0"]').count()==1 and not g.locator('[data-igrant]').first.is_checked()
+    # descrições da história e do capítulo
+    g.click('#lib');g.locator('[data-act=editstory]').first.click();g.fill('#sdesc','Sobre a história.');g.click('.card [data-act=open]');g.click('summary');g.fill('#cdesc','Sobre o capítulo.');g.reload()
+    g.click('#lib');g.locator('[data-act=editstory]').first.click();assert g.input_value('#sdesc')=='Sobre a história.';g.click('.card [data-act=open]');g.click('summary');assert g.input_value('#cdesc')=='Sobre o capítulo.'
+    g.click('#lib');g.locator('[data-act=editstory]').first.click();g.select_option('#style','fantasia');g.click('.card [data-act=open]');tab(g,'Fichas');g.locator('.tile').first.click();assert g.locator('#chars0atk').count()==0 and g.locator('[data-attr=name]').count()==1
+    g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/attrs.png',full_page=True)
+    assert g.evaluate('document.documentElement.scrollWidth')<=390 and not err,err;print('monstros, atributos e descrições ok');b.close()

@@ -21,25 +21,25 @@ function remap(oldT,newT,marks,caret){const max=Math.min(oldT.length,newT.length
 function terms(t,syn){const e=(syn||[]).find(x=>norm((x.word||'').trim())===norm((t||'').trim())&&t.trim());return[t,...list(e?.alts)]}
 const hits=(text,t,syn)=>terms(t,syn).flatMap(x=>findAll(text,x));
 // estilos de história: a conferência é a mesma; mudam os nomes, os graus e os campos
-const BASE={energy:'energia',hp:'vida',level:'nível',attack:'ataque',attacks:'ataques',group:'grupo',groups:'grupos',ban:'atacar',acted:'atacou',injury:'ferimento',items:'itens',combat:true,body:true,ranks:[]};
+const BASE={energy:'energia',hp:'vida',level:'nível',attack:'ataque',attacks:'ataques',group:'grupo',groups:'grupos',ban:'atacar',acted:'atacou',injury:'ferimento',items:'itens',combat:false,body:true,foe:'monstro',foes:'monstros',ranks:[]};
 const mk=(id,cat,name,note,v)=>({id,cat,name,note,v});
 const STYLES=[
- mk('geral','Geral','Aventura / RPG (padrão)','Combate com energia, vida, nível e inventário.',{}),
+ mk('geral','Geral','RPG / aventura (padrão)','Combate com energia, vida, nível e inventário. Só este estilo mostra atk, def e spd, como referência de ficha.',{combat:true}),
  mk('shounen','Asiáticos','Shounen','Lutas e evolução: marque quando o personagem sobe de nível ou aprende uma técnica.',{energy:'ki',attack:'técnica',attacks:'técnicas',group:'equipe',groups:'equipes'}),
  mk('seinen','Asiáticos','Seinen','Conflitos com consequência: acompanhe fôlego, ferimentos e facções.',{energy:'fôlego',attack:'habilidade',attacks:'habilidades',group:'facção',groups:'facções'}),
- mk('shoujo','Asiáticos','Shoujo','Relações: atitudes têm exigência de intimidade e gastam coragem.',{energy:'coragem',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se aproximar de',acted:'agiu com',injury:'abalo',body:false,combat:false,ranks:['Desconhecidos','Conhecidos','Amizade','Confiança','Romance']}),
- mk('josei','Asiáticos','Josei','Vida adulta e relações: atitudes gastam disposição e dependem de intimidade.',{energy:'disposição',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se envolver com',acted:'agiu com',injury:'abalo',body:false,combat:false,ranks:['Distância','Convivência','Amizade','Intimidade','Compromisso']}),
+ mk('shoujo','Asiáticos','Shoujo','Relações: atitudes têm exigência de intimidade e gastam coragem.',{energy:'coragem',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se aproximar de',acted:'agiu com',injury:'abalo',body:false,combat:false,foe:'antagonista',foes:'antagonistas',ranks:['Desconhecidos','Conhecidos','Amizade','Confiança','Romance']}),
+ mk('josei','Asiáticos','Josei','Vida adulta e relações: atitudes gastam disposição e dependem de intimidade.',{energy:'disposição',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se envolver com',acted:'agiu com',injury:'abalo',body:false,combat:false,foe:'antagonista',foes:'antagonistas',ranks:['Distância','Convivência','Amizade','Intimidade','Compromisso']}),
  mk('isekai','Asiáticos','Isekai','Outro mundo com sistema: habilidades, mana, inventário e rank.',{energy:'mana',level:'rank',attack:'habilidade',attacks:'habilidades',group:'guilda',groups:'guildas',ranks:['F','E','D','C','B','A','S']}),
  mk('xianxia','Asiáticos','Cultivo (xianxia)','Reinos de cultivo, qi, técnicas e seitas. Ajuste os reinos aos da sua obra.',{energy:'qi',level:'reino',attack:'técnica',attacks:'técnicas',group:'seita',groups:'seitas',ranks:['Refinamento de Qi','Fundação','Núcleo Dourado','Alma Nascente','Transformação Divina']}),
  mk('murim','Asiáticos','Murim (artes marciais)','Mundo marcial: energia interna, artes e clãs.',{energy:'energia interna',level:'domínio',attack:'arte marcial',attacks:'artes marciais',group:'clã',groups:'clãs',ranks:['Terceira classe','Segunda classe','Primeira classe','Ápice','Transcendente']}),
  mk('cacador','Asiáticos','Caçadores e sistema (manhwa)','Portais, rank de caçador, habilidades e mana.',{energy:'mana',level:'rank',attack:'habilidade',attacks:'habilidades',group:'guilda',groups:'guildas',ranks:['E','D','C','B','A','S']}),
- mk('mecha','Asiáticos','Mecha','Pilotos e máquinas: a vida vale como integridade e a energia como carga.',{energy:'carga',hp:'integridade',attack:'sistema de arma',attacks:'armas',group:'esquadrão',groups:'esquadrões',injury:'avaria'}),
+ mk('mecha','Asiáticos','Mecha','Pilotos e máquinas: a vida vale como integridade e a energia como carga.',{foe:'inimigo',foes:'inimigos',energy:'carga',hp:'integridade',attack:'sistema de arma',attacks:'armas',group:'esquadrão',groups:'esquadrões',injury:'avaria'}),
  mk('fantasia','Outros','Fantasia','Magias com custo de mana, reinos e inventário.',{energy:'mana',attack:'magia',attacks:'magias',group:'reino',groups:'reinos'}),
  mk('scifi','Outros','Ficção científica','Habilidades e equipamentos com custo de energia.',{attack:'habilidade',attacks:'habilidades',group:'facção',groups:'facções'}),
  mk('terror','Outros','Terror / sobrevivência','Sanidade, recursos escassos e ferimentos que limitam ações.',{energy:'sanidade',attack:'ação',attacks:'ações',group:'grupo'}),
- mk('misterio','Outros','Mistério / investigação','Quem sabe fazer ou revelar o quê, quais pistas tem e quanto foco gasta.',{energy:'foco',level:'acesso',attack:'dedução',attacks:'deduções',group:'lado',groups:'lados',ban:'confrontar',acted:'confrontou com',items:'pistas e itens',body:false,combat:false}),
- mk('romance','Outros','Romance / drama','Atitudes com exigência de intimidade, objetos e abalos.',{energy:'disposição',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se envolver com',acted:'agiu com',injury:'abalo',body:false,combat:false,ranks:['Desconhecidos','Conhecidos','Amizade','Confiança','Romance']})];
-const VOC_KEYS=['energy','hp','level','attack','attacks','group','groups','injury'];
+ mk('misterio','Outros','Mistério / investigação','Quem sabe fazer ou revelar o quê, quais pistas tem e quanto foco gasta.',{energy:'foco',level:'acesso',attack:'dedução',attacks:'deduções',group:'lado',groups:'lados',ban:'confrontar',acted:'confrontou com',items:'pistas e itens',body:false,combat:false,foe:'antagonista',foes:'antagonistas'}),
+ mk('romance','Outros','Romance / drama','Atitudes com exigência de intimidade, objetos e abalos.',{energy:'disposição',level:'intimidade',attack:'atitude',attacks:'atitudes',group:'círculo',groups:'círculos',ban:'se envolver com',acted:'agiu com',injury:'abalo',body:false,combat:false,foe:'antagonista',foes:'antagonistas',ranks:['Desconhecidos','Conhecidos','Amizade','Confiança','Romance']})];
+const VOC_KEYS=['energy','hp','level','attack','attacks','group','groups','injury','foe','foes'];
 const clean=t=>String(t).replace(/[<>&"]/g,'').trim();
 function voc(D){const st=STYLES.find(x=>x.id===D?.style)||STYLES[0],V={...BASE,...st.v,id:st.id,name:st.name,note:st.note};
  for(const k of VOC_KEYS){const t=clean(D?.voc?.[k]??'');if(t)V[k]=t}
@@ -67,9 +67,9 @@ function analyze(text,chars,rules,marks,bans=[],catalog=[],syn=[],V=voc()){
   if(m.type==='damage'){const n=Math.max(0,s.hp-amt);if(!String(s.c.hp??'').trim())alerts.push({level:'verificar',pos:m.s,quote:q,msg:`${nm} está sem ${V.hp} na ficha.`,mark:m});d=`${V.hp} ${s.hp} → ${n}`;s.hp=n}
   else if(m.type==='attack'){const r=rules.find(x=>norm(x.term.trim())===norm(v)),tg=st[m.target]?.c;
    const check=(level,msg)=>alerts.push({level,pos:m.s,quote:q,msg,mark:m});d=V.acted==='atacou'?`atacou${tg?' '+tg.name:''} com ${v}`:`${V.acted} ${v}${tg?' em relação a '+tg.name:''}`;
-   const own=s.known;
-   if(!own.length)check('verificar',`${nm} está sem lista de ${V.attacks} na ficha.`);
-   else if(!own.some(x=>norm(x)===norm(v)))warn(`"${v}" não está na lista de ${V.attacks} de ${nm}.`);
+   const own=s.known,held=[...new Set(s.items)].map(n=>catalog.find(x=>norm((x.name||'').trim())===norm(n))).filter(Boolean),grant=!!r&&held.some(it=>(it.attacks||[]).includes(r.id));
+   if(!own.length&&!held.some(it=>(it.attacks||[]).length))check('verificar',`${nm} está sem lista de ${V.attacks} na ficha.`)
+   else if(!own.some(x=>norm(x)===norm(v))&&!grant){const src=r?catalog.find(it=>(it.attacks||[]).includes(r.id)):null;warn(`"${v}" não está na lista de ${V.attacks} de ${nm}.`+(src?` O item "${src.name}" concede, mas ${nm} não o tem.`:''))}
    if(!r)check('verificar',`"${v}" não está na lista de regras de ${V.attacks}.`);
    else{const min=+r.level||0,cost=+r.cost||0;
     if(min){if(!filled(s))check('verificar',`"${v}" exige ${lv(min)}, mas ${nm} está sem ${V.level} na ficha.`);else if(+s.level<min)warn(`${nm} é ${lv(+s.level)} e "${v}" exige ${lv(min)}.`)}
@@ -103,7 +103,10 @@ function analyze(text,chars,rules,marks,bans=[],catalog=[],syn=[],V=voc()){
 function para(t,i){const s=t.lastIndexOf('\n',i)+1;let e=t.indexOf('\n',i);return[s,e<0?t.length:e]}
 function snippet(t,a,b){const [s,e]=para(t,a);const x=Math.max(s,a-35),y=Math.min(e,b+35);return(x>s?'…':'')+t.slice(x,y)+(y<e?'…':'')}
 // liga personagens e marcações às regras por id, para renomear sem quebrar
-function migrate(D){chapters(D);D.items=D.items||[];let n=0;const newId=()=>'r'+Date.now().toString(36)+(n++)+Math.random().toString(36).slice(2,5);
+function migrate(D){chapters(D);D.items=D.items||[];
+ for(const c of D.chars){c.kind=c.kind==='monstro'?'monstro':'pessoa';c.attrs=(Array.isArray(c.attrs)?c.attrs:[]).filter(a=>a&&typeof a==='object').map(a=>({name:String(a.name??''),value:String(a.value??'')}))}
+ for(const i of D.items)i.attacks=(Array.isArray(i.attacks)?i.attacks:[]).filter(x=>typeof x==='string');
+ for(const k of D.chapters)k.desc=typeof k.desc==='string'?k.desc:'';let n=0;const newId=()=>'r'+Date.now().toString(36)+(n++)+Math.random().toString(36).slice(2,5);
  for(const r of D.rules)r.id=r.id||newId();
  const by=name=>D.rules.find(r=>r.term.trim()&&norm(r.term.trim())===norm((name||'').trim()));
  for(const c of D.chars)if(!c.known){c.known=[];const left=[];for(const x of list(c.attacks)){const r=by(x);if(r)c.known.push(r.id);else left.push(x)}c.attacks=left.join(', ')}
@@ -122,10 +125,10 @@ function mentions(text,chars,rules,syn){const names=chars.flatMap(c=>[c.name,...
  return rules.filter(r=>r.term.trim()).flatMap(r=>hits(text,r.term,syn).map(([s,e])=>{const [ps]=para(text,s),before=names.filter(n=>n.e<=s).sort((x,y)=>y.s-x.s)[0];
   return{s,e,rule:r.id,char:before?.id||'',sure:!!before&&before.s>=ps}})).sort((x,y)=>x.s-y.s)}
 // confere um ataque no ponto do texto em que acontece
-function checkAttack(text,chars,rules,marks,bans,cand,V){const upto=[...marks.filter(m=>m.s<cand.s),cand];
- return analyze(text,chars,rules,upto,bans,[],[],V).alerts.filter(a=>a.mark===cand)}
+function checkAttack(text,chars,rules,marks,bans,cand,V,catalog=[]){const upto=[...marks.filter(m=>m.s<cand.s),cand];
+ return analyze(text,chars,rules,upto,bans,catalog,[],V).alerts.filter(a=>a.mark===cand)}
 // os textos ficam em capítulos; D.text e D.marks apontam para o capítulo aberto
-const newChapter=title=>({id:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,text:'',marks:[],flash:[],done:{}});
+const newChapter=title=>({id:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,text:'',marks:[],flash:[],done:{},desc:''});
 function chapters(D){D.syn=D.syn||[];if(!D.chapters){D.chapters=[{...newChapter('Capítulo 1'),text:D.text||'',marks:D.marks||[]}];delete D.text;delete D.marks}
  D.cur=Math.min(Math.max(D.cur||0,0),D.chapters.length-1);
  for(const k of ['text','marks'])Object.defineProperty(D,k,{configurable:true,enumerable:false,get(){return D.chapters[D.cur][k]},set(v){D.chapters[D.cur][k]=v}});
@@ -165,7 +168,7 @@ function imgName(u){let n=imgNames.get(u);if(n)return n;let a=2166136261,b=5381;
  n=`img-${(a>>>0).toString(16)}-${(b>>>0).toString(16)}-${u.length}.img`;imgNames.set(u,n);return n}
 // a ordem das chaves é a ordem de gravação: imagens, histórias e por último o índice
 function pack(L){const imgs={},stories={},ref=u=>{if(!u)return'';const n=imgName(u);imgs[n]=u;return n};
- for(const x of L.list)stories[`story-${x.id}.json`]=JSON.stringify({id:x.id,title:x.title,img:ref(x.img),D:{...x.D,chars:x.D.chars.map(c=>({...c,img:ref(c.img)}))}});
+ for(const x of L.list)stories[`story-${x.id}.json`]=JSON.stringify({id:x.id,title:x.title,desc:x.desc||'',img:ref(x.img),D:{...x.D,chars:x.D.chars.map(c=>({...c,img:ref(c.img)}))}});
  return{...imgs,...stories,'library.json':JSON.stringify({v:1,cur:L.cur,order:L.list.map(x=>x.id)})}}
 // store: {list(), read(nome)}. Arquivo com defeito vai para broken e nunca é apagado.
 function unpack(store){const names=store.list(),cache=new Map(),broken=[],found=names.filter(n=>/^story-[\w-]+\.json$/.test(n));

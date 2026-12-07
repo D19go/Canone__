@@ -17,7 +17,14 @@ Em **▦ Histórias › ✎ Editar**, escolha o estilo. A conferência é a mesm
 - Asiáticos: shounen, seinen, shoujo, josei, isekai, cultivo (xianxia), murim, caçadores e sistema, mecha. Shounen, seinen, shoujo e josei são públicos-alvo, não gêneros: o preset é só um ponto de partida.
 - Outros: aventura/RPG, fantasia, ficção científica, terror, mistério, romance.
 - Os nomes e a lista de graus podem ser ajustados por história.
+- Atk, def e spd aparecem só no estilo RPG, como referência de ficha. Não há cálculo de dano.
 - As marcações **Muda nível** e **Aprende** registram evolução no meio do texto.
+
+## Fichas
+- Seção **Monstros** (ou o nome do estilo, como Antagonistas) para inimigos, com a mesma ficha dos personagens.
+- Atributos livres (nome e valor) em cada personagem ou monstro, só para consulta.
+- Descrição opcional na história, no capítulo, no personagem, no item, no ataque e nas proibições entre grupos.
+- Um item pode conceder ataques: quem o tem pode usá-los, e perder o item volta a gerar alerta.
 
 ## Desenvolver
 - `src/logic.js`: regras de análise

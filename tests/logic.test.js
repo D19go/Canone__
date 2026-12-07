@@ -67,7 +67,7 @@ a(conjugate('agredir').includes('agride'));a.deepStrictEqual(conjugate('sumir'),
 
 {const assert=require('assert'),L_=require('../src/logic.js');
 const mem=()=>{const f=new Map();return{f,fail:false,list:()=>[...f.keys()],read:n=>f.get(n),write(n,t){if(this.fail)return false;f.set(n,t);return true},remove:n=>f.delete(n)}};
-const st=(id,img)=>({id,title:'T'+id,img,D:{chars:[{id:'c',img}],rules:[]}}),s=mem(),lib={cur:1,list:[st('a','data:A'),st('b','data:A')]},cache=new Map();
+const st=(id,img)=>({id,title:'T'+id,desc:'',img,D:{chars:[{id:'c',img}],rules:[]}}),s=mem(),lib={cur:1,list:[st('a','data:A'),st('b','data:A')]},cache=new Map();
 assert(L_.sync(s,lib,cache));assert.equal(s.f.size,4);assert(!s.f.get('story-a.json').includes('data:A'));
 let r=L_.unpack(s);assert.deepStrictEqual(r.L,lib);assert.deepStrictEqual(r.broken,[]);
 let n=0;const w=s.write;s.write=function(a,b){n++;return w.call(this,a,b)};L_.sync(s,lib,cache);assert.equal(n,0);lib.list[0].title='novo';L_.sync(s,lib,cache);assert.equal(n,1);
@@ -92,3 +92,15 @@ D.rules[0].term='Palma Celeste';assert.deepStrictEqual(L_.story(D,1).r.alerts,[]
 D.chapters[0].marks=[mk(0,'attack','Palma',{rule:r}),mk(2,'learn','Palma',{rule:r})];assert(L_.story(D,0).r.alerts.some(x=>x.level!=='x'));
 const V=L_.voc({style:'shoujo',voc:{energy:'<img>ânimo'},ranks:'A, B'});assert.equal(V.energy,'imgânimo');assert.deepStrictEqual(V.ranks,['A','B']);assert.equal(V.body,false);
 assert.equal(L_.voc({style:'inexistente'}).id,'geral');console.log('estilos ok')}
+
+{const assert=require('assert'),L_=require('../src/logic.js');
+assert.equal(L_.voc({style:'geral'}).combat,true);for(const x of L_.STYLES)if(x.id!=='geral')assert.equal(L_.voc({style:x.id}).combat,false,x.id);
+assert.equal(L_.voc({style:'romance'}).foes,'antagonistas');assert.equal(L_.voc({}).foe,'monstro');
+const D=L_.migrate({chars:[{id:'c',name:'A',level:'1',attacks:'Outro',energy:'50',attrs:[{name:'Força',value:7},5,null],kind:'x'},{id:'m',name:'Lobo',kind:'monstro'}],rules:[{term:'Corte',cost:'10'}],items:[{name:'Espada',attacks:['x',3]}],bans:[],text:'a b',marks:[]});
+assert.deepStrictEqual(D.chars[0].attrs,[{name:'Força',value:'7'}]);assert.equal(D.chars[0].kind,'pessoa');assert.equal(D.chars[1].kind,'monstro');assert.deepStrictEqual(D.items[0].attacks,['x']);
+const rid=D.rules[0].id;D.items[0].attacks=[rid];const atk=s=>({s,e:s+1,type:'attack',value:'Corte',rule:rid,char:'c'}),ad=s=>({s,e:s+1,type:'add',value:'Espada',char:'c',item:D.items[0].id});
+// sem o item: erro, citando a fonte; com o item: livre; ao perdê-lo: erro de novo
+D.marks=[atk(0)];let m=L_.story(D).r.alerts.map(x=>x.msg);assert(m.some(x=>x.includes('O item "Espada" concede')),m);
+D.marks=[ad(0),atk(2)];assert.deepStrictEqual(L_.story(D).r.alerts,[]);
+D.marks=[ad(0),{s:1,e:2,type:'remove',value:'Espada',char:'c',item:D.items[0].id},atk(2)];assert(L_.story(D).r.alerts.some(x=>x.level==='erro'));
+assert.equal(JSON.parse(L_.pack({cur:0,list:[{id:'a',title:'T',desc:'d',img:'',D}]})['story-a.json']).desc,'d');console.log('atributos, monstros e itens ok')}
