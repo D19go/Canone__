@@ -193,6 +193,12 @@ with sync_playwright() as p:
     assert abs(off)<20 and g.evaluate("document.querySelector('#tx').scrollTop")>0,off
     assert abs(g.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('#back')).transform).f+document.querySelector('#tx').scrollTop"))<1
     g.screenshot(path='/tmp/claude-0/-home-claude/73839cb1-1f0b-59da-9ef1-0a85791cde76/scratchpad/write.png')
+    # números por linha da tela: um parágrafo longo ocupa várias linhas e cada uma é numerada
+    g.fill('#tx','curto\n'+'palavra '*60+'\nfim');g.wait_for_timeout(100)
+    n=g.evaluate("+document.querySelector('#gut').dataset.n");vis=g.evaluate("Math.round((document.querySelector('#back').offsetHeight-20)/34)");assert n==vis and n>=5,(n,vis)
+    assert g.inner_text('#gut').split('\n')==[str(i) for i in range(1,n+1)] and g.locator('#back .ln').count()==3
+    g.set_viewport_size({'width':700,'height':800});g.wait_for_timeout(200);n2=g.evaluate("+document.querySelector('#gut').dataset.n");assert n2<n,(n,n2)
+    g.set_viewport_size({'width':390,'height':800});g.wait_for_timeout(200)
     g.fill('#tx','um');g.click('#bar [data-act=newcap]');g.fill('#tx','dois');g.click('#bar [data-act=newcap]');g.fill('#tx','tres')
     menu(g);titles=lambda:g.locator('#menu .co').all_inner_texts();t0=titles();assert len(t0)==3,t0
     assert g.locator('[data-act=movecap][data-i="0"][data-dir="-1"]').is_disabled() and g.locator('[data-act=movecap][data-i="2"][data-dir="1"]').is_disabled()

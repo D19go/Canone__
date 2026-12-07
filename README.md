@@ -14,7 +14,7 @@ Na aba **Backup**, salve o arquivo fora do app: desinstalar apaga a pasta intern
 
 ## Escrever
 - O cabeçalho tem **▦ Histórias** (esquerda) e **☰ Menu** (direita). O menu abre Escrever, Fichas, Relatório e Backup, a troca e o título do capítulo, a descrição e a **ordem dos capítulos** (▲ e ▼).
-- O campo de texto ocupa a tela, com rolagem própria, números de linha e a linha atual centralizada enquanto você digita.
+- O campo de texto ocupa a tela, com rolagem própria, números por linha da tela (recalculados pela largura) e a linha atual centralizada enquanto você digita.
 - O rodapé tem **Salvar** (que revisa), o contador de caracteres e **＋ Capítulo**.
 - Mudar a ordem dos capítulos refaz a revisão, porque o estado de um capítulo passa para o seguinte.
 - **Começar do zero** e **Restaurar exemplo** ficam na aba Backup.
